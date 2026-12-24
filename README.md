@@ -1,0 +1,197 @@
+# ru-open-skydive (`voice_pc_agent`)
+
+> *Независимый открытый MIT-проект, не аффилированный с OpenAI / Independent MIT open-source project, not affiliated with OpenAI.*
+>
+> **Modelseed Developer Ecosystem:** [Подробный разбор аналогов OpenAI Skydive на русском →](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/) · [AI API Gateway (РФ без VPN) →](https://modelseed.dev/docs/ai-api-gateway/) · [DeepSeek модели →](https://modelseed.dev/models/deepseek/) · [Прайс-лист →](https://modelseed.dev/pricing/)
+
+**`ru-open-skydive`** — открытый русскоязычный **Windows-first** голосовой и экранный Computer-Use агент для ПК (open-source альтернатива OpenAI Skydive). Понимает команды на естественном русском языке, мгновенно выполняет повседневные действия без отправки скриншотов через быстрый слой **DeepSeek V4.1 Flash**, а для сложных интерфейсов автоматически переключается в визуальный цикл **Claude Sonnet 5.6 / GPT-6.2 Sol / Gemini 4**.
+
+**English summary:** `ru-open-skydive` (`voice_pc_agent`) is a zero-dependency-core, MIT-licensed Python 3.10+ voice + screen desktop agent built first for Russian Windows users. It fixes broken Cyrillic typing (`Win32 SendInput KEYEVENTF_UNICODE` + `ЙЦУКЕН`-safe physical VK hotkeys), handles 125%/150%/200% Windows DPI & multi-monitor layouts, protects Russian banking/Gosuslugi/password windows locally before any screenshot is captured, and routes 80% of tasks through ultra-cheap Stage 1 (`deepseek-v4-1-flash`) before escalating to Stage 2 Vision (`claude-sonnet-5-6` with Anthropic Prompt Caching, `gpt-6.2-sol`, or `gemini-4-carbon`). Works with [Modelseed AI API Gateway](https://modelseed.dev/docs/ai-api-gateway/) (`ruapi.modelseed.dev` without VPN) or any custom OpenAI/Anthropic/Ollama endpoint.
+
+---
+
+## Почему это работает на реальном русском Windows
+
+1. **Нативный ввод кириллицы без `pyautogui.write()`** — `pyautogui` теряет русские буквы и ломает `Ctrl+C`/`Ctrl+V` при активной раскладке `ЙЦУКЕН`. В `voice_pc_agent/cyrillic_input.py` текст передаётся через нативный Win32 `SendInput` (`KEYEVENTF_UNICODE`, точные UTF-16LE code units с поддержкой `Ёё`, `«»—№₽` и суррогатных пар эмодзи), а горячие клавиши — через физические виртуальные коды (`RU_LAYOUT_SAFE_VK`).
+2. **Локальный PrivacyGuard (банки, Госуслуги, пароли, 152-ФЗ гигиена)** — перед КАЖДЫМ скриншотом `PrivacyGuard.can_capture()` проверяет заголовок активного окна через Win32 `GetForegroundWindow` + `GetWindowTextW`. Если открыт **Сбербанк, Т-Банк / Тинькофф, Альфа-Банк, ВТБ, Госуслуги, КриптоПро, Bitwarden, KeePass, 1Password, LastPass, MetaMask, Telegram — Избранное или режим Инкогнито**, захват экрана мгновенно блокируется локально — ни один пиксель не уходит в LLM.
+3. **Защита от опасных кликов и команд** — `PrivacyGuard.needs_confirmation()` останавливает `run_shell`, `delete_file`, `shutdown`, `reboot` и любые клики/ввод с ключевыми словами `оплатить`, `перевести`, `удалить`, `форматировать`, `отправить перевод`, `rm -rf`, `del /f`, `format ` до явного подтверждения человека.
+4. **Точный Windows DPI (125% / 150% / 200%) и мультимонитор** — `voice_pc_agent/dpi.py` включает `Per-Monitor DPI Awareness v2` и корректно переводит модельные координаты `0..1000` в физические пиксели экрана с учётом отрицательных и положительных смещений мониторов.
+5. **Нулевые обязательные зависимости для ядра и тестов** — всё ядро (HTTP-клиенты, Whisper multipart upload, Win32 ctypes, DPI, PrivacyGuard, CLI) и весь набор unit-тестов работают на чистом **Python 3.10+ stdlib**. Пакеты захвата экрана и звука (`mss`, `pynput`, `sounddevice`, `edge-tts`, `faster-whisper`) подгружаются лениво.
+
+---
+
+## Архитектура (двухуровневая маршрутизация)
+
+```mermaid
+flowchart TD
+    U["Голос (Push-to-Talk Alt+Space) или CLI --once"] --> STT["WhisperSTTClient (API / faster-whisper, language=ru)"]
+    STT --> S1["Stage 1: DeepSeek V4.1 Flash (POST /v1/chat/completions, JSON)"]
+    S1 -->|"~80% команд: mode=fast (0 скриншотов)"| FT["FastToolExecutor (open_app, web_search, type_text, hotkeys)"]
+    FT --> CONF1["PrivacyGuard.needs_confirmation()"]
+    CONF1 -->|"Безопасно / Подтверждено"| WIN1["Win32 SendInput (UTF-16LE) / Physical VK / OS Launch"]
+
+    S1 -->|"~20% сложных GUI: mode=vision"| PG["PrivacyGuard.can_capture(active_window)"]
+    PG -->|"Сбер / Госуслуги / Bitwarden / Инкогнито"| BLOCK["Мгновенная локальная блокировка (пиксели не отправляются)"]
+    PG -->|"Окно разрешено"| CAP["mss Capture + MonitorGeometry (DPI 125%/150%/200%)"]
+    CAP --> S2["Stage 2 Vision: Claude Sonnet 5.6 (Prompt Cache) / GPT-6.2 / Gemini 4"]
+    S2 --> DPI["normalized_to_pixel(0..1000 -> px) + needs_confirmation()"]
+    DPI -->|"Esc abort / max_vision_steps<=12"| WIN2["Click / Double-Click / Type RU / Hotkey / Scroll"]
+    WIN2 -->|"Следующий шаг"| PG
+    S2 -->|"action=done"| TTS["Ответ пользователю (консоль + опционально edge-tts ru-RU-DmitryNeural)"]
+```
+
+```text
+[Голос / Текст] -> [Stage 1: DeepSeek V4.1 Flash (~300ms, без скриншота)]
+                     ├── mode="fast"   -> FastToolExecutor -> Win32 SendInput / Приложения / Ozon / Яндекс
+                     └── mode="vision" -> PrivacyGuard.can_capture() -> [БЛОК банков/Госуслуг]
+                                            └── OK -> mss PNG -> Stage 2 Vision (Claude 5.6 / GPT-6.2 / Gemini 4)
+                                                    -> DPI 0..1000->px -> Confirm Gate -> Win32 Click/Type RU
+```
+
+---
+
+## Сравнение: `ru-open-skydive` vs OpenAI Skydive vs Freefall vs Opensky vs Irene
+
+| Критерий | **ru-open-skydive** (этот репо) | OpenAI Skydive | Freefall | Opensky | Irene (Ирина) |
+| --- | --- | --- | --- | --- | --- |
+| **Лицензия и открытый код** | MIT, 100% open-source | Проприетарный / закрытый | Open-source | Open-source | Open-source (MIT) |
+| **Работа в РФ без VPN** | Да (`ruapi.modelseed.dev` или локальный Ollama) | Требует VPN и зарубежную карту | Нужен внешний API/VPN | Нужен внешний API/VPN | Локально, но без Vision |
+| **Экранный Computer-Use (Vision)** | Да (Claude 5.6 / GPT-6.2 / Gemini 4) | Да | Да | Базовый | Нет (только плагины) |
+| **Быстрый слой без скриншота (Stage 1)** | Да (`deepseek-v4-1-flash`, экономия ~80% стоимости) | Смешанный | Обычно шлёт экран сразу | Частично | Да (детерминированный) |
+| **Русская кириллица и `ЙЦУКЕН` в Windows** | Нативный Win32 `SendInput` UTF-16LE + Physical VK | Ограниченно / EN-first | Проблемы `pyautogui` на RU | EN-first | Не управляет произвольным GUI |
+| **Windows DPI 125%/150%/200% + мультимонитор** | Встроенный `Per-Monitor V2` + clamping | Автоматически (macOS-first) | Часто промахивается на Windows | Ограниченно | Неприменимо |
+| **PrivacyGuard для банков РФ и Госуслуг** | Встроен (Сбер, Т-Банк, Альфа, ВТБ, Госуслуги, КриптоПро, пароли) | Нет РФ-профиля | Нет | Нет | Нет скриншотов |
+| **Выбор любых моделей (BYO API / Ollama)** | Modelseed, OpenAI, Anthropic, Ollama | Только OpenAI | Ограниченный | Ограниченный | Локальные плагины |
+
+---
+
+## Ориентировочная экономика двухуровневого роутинга
+
+В отличие от агентов, отправляющих скриншот на каждый запрос, `ru-open-skydive` отсеивает ~80% бытовых команд на этапе Stage 1 (`deepseek-v4-1-flash`) и включает Anthropic Prompt Caching (`cache_control: {"type": "ephemeral"}`) для системного промпта на этапе Stage 2. Актуальные тарифы за 1M токенов смотрите в [прайс-листе Modelseed](https://modelseed.dev/pricing/):
+
+| Этап | Модель по умолчанию | Когда срабатывает | Примерный расход за команду | Зачем нужна |
+| --- | --- | --- | --- | --- |
+| **Stage 1 (Fast Router)** | `deepseek-v4-1-flash` ([обзор DeepSeek →](https://modelseed.dev/models/deepseek/)) | 100% команд (~80% завершаются сразу без экрана) | ~450 in / ~90 out токенов | Мгновенный JSON-выбор инструмента за доли копейки |
+| **Stage 2 (Vision — Anthropic)** | `claude-sonnet-5-6` ([настройка Claude →](https://modelseed.dev/docs/claude-code/)) | ~20% команд (клики по GUI, формы, чтение экрана) | 1 скриншот + кэш системного промпта на шаг | Максимальная точность координат `0..1000` и русские интерфейсы |
+| **Stage 2 (Vision — OpenAI)** | `gpt-6.2-sol` / `gemini-4-carbon` | Альтернатива через `VISION_PROTOCOL=openai` | 1 скриншот (`data:image/png;base64`) на шаг | Единый OpenAI-протокол или сверхбыстрый мультимодальный отклик |
+| **STT (Голос -> Текст)** | `whisper-1` или локальный `faster-whisper` | Только при голосовом вводе (`--audio` / `--listen`) | 3–10 сек аудио (или 0 ₽ локально) | Точное распознавание русской речи (`language="ru"`) |
+
+---
+
+## Быстрый старт
+
+### 1. Клонируйте репозиторий и проверьте среду (без `pip install`!)
+
+```bash
+git clone https://github.com/uniteonline/ru-open-skydive.git
+cd ru-open-skydive
+cp .env.example .env
+
+# Прогнать все unit-тесты на чистом Python 3.10+ stdlib
+python -m unittest discover -s tests -v
+
+# Диагностика ОС, DPI, активного окна, PrivacyGuard и маршрутов API
+python -m voice_pc_agent --check --preset modelseed
+
+# Тест команды без API-ключа в безопасном dry-run режиме
+python -m voice_pc_agent --once "Открой калькулятор" --dry-run
+```
+
+### 2. Настройте API-ключ
+
+**Вариант A — Modelseed AI API Gateway (из РФ без VPN, единый ключ для DeepSeek + Claude + GPT + Gemini + Whisper):**
+Откройте `.env` и укажите ваш `MODELSEED_API_KEY` ([документация шлюза →](https://modelseed.dev/docs/ai-api-gateway/)):
+
+```env
+AGENT_PRESET=modelseed
+MODELSEED_REGION=ru          # https://ruapi.modelseed.dev (для КЗ/ЕС укажите global -> api.modelseed.dev)
+MODELSEED_API_KEY=ms-ваш-ключ
+FAST_MODEL=deepseek-v4-1-flash
+VISION_MODEL=claude-sonnet-5-6
+VISION_PROTOCOL=anthropic
+```
+
+**Вариант B — Свои OpenAI / Anthropic / локальный Ollama:**
+
+```env
+AGENT_PRESET=custom
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_API_KEY=sk-...
+ANTHROPIC_BASE_URL=https://api.anthropic.com
+ANTHROPIC_API_KEY=sk-ant-...
+# Или локальный Ollama:
+# AGENT_PRESET=ollama
+# OLLAMA_BASE_URL=http://localhost:11434
+```
+
+### 3. Установите опциональные пакеты для живого захвата экрана и микрофона
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate      # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+# Или установка CLI-команд `ru-open-skydive` и `voice-pc-agent`:
+pip install -e ".[desktop,voice]"
+```
+
+### 4. Примеры запуска
+
+```bash
+# Выполнить одну команду (сначала безопасный dry-run)
+python -m voice_pc_agent --preset modelseed --once "Найди механическую клавиатуру на Озоне" --dry-run
+
+# Выполнить реальную команду с озвучиванием ответа
+python -m voice_pc_agent --preset modelseed --once "Открой блокнот" --speak
+
+# Распознать голосовую запись (.wav/.ogg/.mp3) и выполнить команду
+python -m voice_pc_agent --preset modelseed --audio command.ogg --dry-run
+
+# Запустить режим Push-to-Talk (Alt+Space — говорить, Esc — экстренно прервать Vision-цикл)
+python -m voice_pc_agent --preset modelseed --listen --hotkey alt+space
+
+# Переключить Vision на GPT-6.2 Sol через OpenAI-протокол
+python -m voice_pc_agent --preset modelseed --vision-protocol openai --vision-model gpt-6.2-sol --once "Прочитай ошибку в терминале"
+```
+
+---
+
+## Структура проекта
+
+```text
+ru-open-skydive/
+├── voice_pc_agent/
+│   ├── __init__.py          # Публичный API пакета
+│   ├── __main__.py          # Точка входа `python -m voice_pc_agent`
+│   ├── config.py            # AgentConfig, пресеты Modelseed/OpenAI/Anthropic/Ollama, stdlib .env
+│   ├── privacy.py           # PrivacyGuard (банки РФ, Госуслуги, пароли, подтверждение опасных действий)
+│   ├── dpi.py               # MonitorGeometry, Per-Monitor DPI v2, 0..1000 -> physical px + clamping
+│   ├── cyrillic_input.py    # Win32 SendInput KEYEVENTF_UNICODE (UTF-16LE) + RU-safe physical VK hotkeys
+│   ├── fast_tools.py        # Stage 1 быстрые инструменты и русские алиасы (1С, ТГ, Ozon, Яндекс, WB)
+│   ├── llm_router.py        # Stage 1 DeepSeek JSON router + Stage 2 Anthropic/OpenAI Vision loop
+│   ├── audio.py             # WhisperSTTClient (stdlib multipart + faster-whisper) + edge-tts / pyttsx3
+│   └── cli.py               # CLI: --check, --once, --audio, --listen, --dry-run, --preset
+├── tests/
+│   └── test_agent.py        # Полный unittest-набор (0 внешних зависимостей)
+├── .github/workflows/ci.yml # GitHub Actions CI (Python 3.10 + 3.12)
+├── pyproject.toml
+├── requirements.txt
+├── .env.example
+└── LICENSE                  # MIT License — Copyright (c) 2026 Modelseed
+```
+
+---
+
+## Полезные ресурсы Modelseed
+
+- [Аналоги OpenAI Skydive на русском: голосовой и экранный агент для ПК (Блог)](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/)
+- [Modelseed AI API Gateway — подключение из РФ без VPN](https://modelseed.dev/docs/ai-api-gateway/)
+- [Модели DeepSeek для быстрого JSON-роутинга](https://modelseed.dev/models/deepseek/)
+- [Работа с Claude и Prompt Caching](https://modelseed.dev/docs/claude-code/)
+- [Прозрачный прайс-лист моделей](https://modelseed.dev/pricing/)
+- [Другие открытые MIT-проекты Modelseed для Telegram и WhatsApp](https://modelseed.dev/messengers/)
+
+---
+
+## Лицензия
+
+MIT License — `Copyright (c) 2026 Modelseed`. См. файл [LICENSE](LICENSE).

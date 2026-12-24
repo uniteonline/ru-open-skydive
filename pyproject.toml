@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ru-open-skydive"
+version = "0.1.0"
+description = "Russian/Windows-first open-source alternative to OpenAI Skydive (independent MIT project, not affiliated with OpenAI): voice + screen computer-use desktop agent with tiered DeepSeek + Claude/GPT/Gemini routing, Win32 Cyrillic input, and Russian banking/Gosuslugi privacy guard."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Modelseed", url = "https://modelseed.dev" }
+]
+keywords = [
+    "voice-agent",
+    "computer-use",
+    "desktop-agent",
+    "openai-skydive-alternative",
+    "windows",
+    "cyrillic",
+    "russian",
+    "deepseek",
+    "claude",
+    "152-fz",
+    "privacy",
+    "modelseed",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Desktop Environment",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+# Core agent, HTTP clients, Win32 Cyrillic input, DPI math, PrivacyGuard, CLI, and tests
+# require ZERO external dependencies (Python 3.10+ stdlib only).
+dependencies = []
+
+[project.optional-dependencies]
+desktop = [
+    "mss>=9.0.1",
+    "Pillow>=10.3.0",
+    "pynput>=1.7.7",
+]
+voice = [
+    "sounddevice>=0.4.7",
+    "numpy>=1.26.0",
+    "edge-tts>=6.1.12",
+]
+local-stt = [
+    "faster-whisper>=1.0.3",
+]
+tts-offline = [
+    "pyttsx3>=2.90",
+]
+all = [
+    "mss>=9.0.1",
+    "Pillow>=10.3.0",
+    "pynput>=1.7.7",
+    "sounddevice>=0.4.7",
+    "numpy>=1.26.0",
+    "edge-tts>=6.1.12",
+    "faster-whisper>=1.0.3",
+    "pyttsx3>=2.90",
+]
+
+[project.scripts]
+ru-open-skydive = "voice_pc_agent.cli:main"
+voice-pc-agent = "voice_pc_agent.cli:main"
+
+[project.urls]
+Homepage = "https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/"
+Documentation = "https://modelseed.dev/docs/ai-api-gateway/"
+Repository = "https://github.com/uniteonline/ru-open-skydive"
+
+[tool.setuptools.packages.find]
+include = ["voice_pc_agent*"]

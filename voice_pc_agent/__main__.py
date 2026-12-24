@@ -1,0 +1,6 @@
+"""Module execution entrypoint for `python -m voice_pc_agent`."""
+
+from voice_pc_agent.cli import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())
