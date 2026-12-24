@@ -201,6 +201,36 @@ def _send_win32_inputs(inputs: list[_INPUT]) -> int:
     return sent
 
 
+def get_clipboard_text() -> str | None:
+    """Read current UTF-16 text from the Windows clipboard (returns `None` if unavailable/non-text)."""
+    if sys.platform != "win32":
+        return None
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    user32.GetClipboardData.argtypes = [ctypes.c_uint]
+    user32.GetClipboardData.restype = ctypes.c_void_p
+    kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    kernel32.GlobalUnlock.restype = ctypes.c_bool
+
+    if not user32.OpenClipboard(None):
+        return None
+    try:
+        handle = user32.GetClipboardData(CF_UNICODETEXT)
+        if not handle:
+            return None
+        ptr = kernel32.GlobalLock(handle)
+        if not ptr:
+            return None
+        try:
+            return ctypes.wstring_at(ptr)
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
+        user32.CloseClipboard()
+
+
 def set_clipboard_text(text: str, dry_run: bool = False) -> dict[str, Any]:
     """Place UTF-16 text onto the Windows clipboard (or simulate cleanly in `dry_run` mode)."""
     if dry_run:
@@ -293,17 +323,23 @@ def type_russian_text(
         }
 
     if normalized_method == "clipboard":
+        previous_clip = get_clipboard_text()
         clip_res = set_clipboard_text(text, dry_run=False)
         if not clip_res.get("ok"):
             return clip_res
         time.sleep(0.03)
         paste_res = send_hotkey_combo("ctrl+v", dry_run=False)
+        restored = False
+        if previous_clip is not None:
+            time.sleep(0.08)
+            restored = bool(set_clipboard_text(previous_clip, dry_run=False).get("ok"))
         return {
             "ok": bool(paste_res.get("ok")),
             "method": "clipboard",
             "dry_run": False,
             "chars": len(text),
             "code_units": len(code_units),
+            "clipboard_restored": restored,
             "text_preview": preview,
         }
 

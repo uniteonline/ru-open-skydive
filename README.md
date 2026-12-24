@@ -99,16 +99,17 @@ python -m voice_pc_agent --once "Открой калькулятор" --dry-run
 
 ### 2. Настройте API-ключ
 
-**Вариант A — Modelseed AI API Gateway (из РФ без VPN, единый ключ для DeepSeek + Claude + GPT + Gemini + Whisper):**
+**Вариант A — Modelseed AI API Gateway (из РФ без VPN, единый ключ для DeepSeek + Claude + GPT + Gemini; голос распознаётся локально через бесплатный `faster-whisper` и не покидает ваш ПК):**
 Откройте `.env` и укажите ваш `MODELSEED_API_KEY` ([документация шлюза →](https://modelseed.dev/docs/ai-api-gateway/)):
 
 ```env
 AGENT_PRESET=modelseed
 MODELSEED_REGION=ru          # https://ruapi.modelseed.dev (для КЗ/ЕС укажите global -> api.modelseed.dev)
-MODELSEED_API_KEY=ms-ваш-ключ
+MODELSEED_API_KEY=sk-ваш-ключ
 FAST_MODEL=deepseek-v4-1-flash
 VISION_MODEL=claude-sonnet-5-6
 VISION_PROTOCOL=anthropic
+STT_BACKEND=faster-whisper   # 0 ₽, офлайн на ПК (или STT_BACKEND=api + STT_BASE_URL для облачного Whisper)
 ```
 
 **Вариант B — Свои OpenAI / Anthropic / локальный Ollama:**

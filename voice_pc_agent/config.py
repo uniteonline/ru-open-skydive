@@ -211,7 +211,12 @@ class AgentConfig:
         stt_api_key = source.get("STT_API_KEY", "").strip() or openai_api_key
         stt_model = source.get("STT_MODEL", "").strip() or "whisper-1"
         stt_language = source.get("STT_LANGUAGE", "").strip() or "ru"
-        stt_backend = source.get("STT_BACKEND", "").strip().lower() or "api"
+        default_stt_backend = (
+            "faster-whisper"
+            if effective_preset in {"modelseed", "modelseed-global", "ollama"} and not source.get("STT_BASE_URL", "").strip()
+            else "api"
+        )
+        stt_backend = source.get("STT_BACKEND", "").strip().lower() or default_stt_backend
 
         tts_backend = source.get("TTS_BACKEND", "").strip().lower() or "none"
         tts_voice = source.get("TTS_VOICE", "").strip() or "ru-RU-DmitryNeural"

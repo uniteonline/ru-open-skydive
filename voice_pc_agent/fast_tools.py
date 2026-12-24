@@ -477,11 +477,45 @@ def try_local_fast_plan(command: str) -> dict[str, Any] | None:
     if not low:
         return None
 
+    # Dangerous commands (so offline `--dry-run` immediately demonstrates PrivacyGuard blocking!)
+    if re.search(r"\b(?:удали|удалить|сотри|форматируй|форматировать|rm -rf|del /f)\b", low):
+        return {
+            "mode": "fast",
+            "tool": "delete_file",
+            "args": {"target": raw},
+            "reply_ru": "Запрошено удаление файлов.",
+        }
+    if re.search(r"\b(?:выключи компьютер|выключи пк|перезагрузи компьютер|перезагрузи пк|shutdown|reboot)\b", low):
+        return {
+            "mode": "fast",
+            "tool": "shutdown",
+            "args": {"command": raw},
+            "reply_ru": "Запрошено выключение или перезагрузка ПК.",
+        }
+
+    # Compound Russian search: "Открой Ozon и найди SSD 2 ТБ" / "Открой Яндекс и найди курс доллара"
+    compound_search = re.match(
+        r"^(?:открой|запусти|зайди\s+(?:в|на))\s+"
+        r"(яндексе?|гугле?|озоне?|вайлдберриз|вб|ютубе?|гитхабе?|yandex|google|ozon|wildberries|youtube|github)"
+        r"\s+и\s+(?:найди|поищи|посмотри|покажи)\s+(.+)$",
+        low,
+    )
+    if compound_search:
+        engine_raw = compound_search.group(1)
+        query = compound_search.group(2).strip(" .!?")
+        engine = _SEARCH_ENGINE_ALIASES.get(engine_raw, "yandex")
+        return {
+            "mode": "fast",
+            "tool": "web_search",
+            "args": {"engine": engine, "query": query},
+            "reply_ru": f"Ищу «{query}» в {engine}.",
+        }
+
     # Open app: "открой калькулятор" / "запусти телеграм"
     open_match = re.match(r"^(?:открой|запусти|включи|open|launch)\s+(.+)$", low)
     if open_match:
         target = open_match.group(1).strip(" .!?")
-        if target.startswith(("http://", "https://")) or "." in target and " " not in target:
+        if target.startswith(("http://", "https://")) or ("." in target and " " not in target):
             return {
                 "mode": "fast",
                 "tool": "open_url",
@@ -499,7 +533,22 @@ def try_local_fast_plan(command: str) -> dict[str, Any] | None:
         except ValueError:
             pass
 
-    # Web search: "найди на озоне кофеварку" / "найди в яндексе погоду" / "поищи ..."
+    # Web search: "найди на озоне кофеварку" / "найди механическую клавиатуру на озоне" / "поищи ..."
+    search_suffix = re.match(
+        r"^(?:найди|поищи|загугли|погугли|search)\s+(.+?)\s+(?:в|на)\s+"
+        r"(яндексе?|гугле?|озоне?|вайлдберриз|вб|ютубе?|гитхабе?|yandex|google|ozon|wildberries|youtube|github)[.!?]*$",
+        low,
+    )
+    if search_suffix:
+        query = search_suffix.group(1).strip(" .!?")
+        engine = _SEARCH_ENGINE_ALIASES.get(search_suffix.group(2), "yandex")
+        return {
+            "mode": "fast",
+            "tool": "web_search",
+            "args": {"engine": engine, "query": query},
+            "reply_ru": f"Ищу «{query}» в {engine}.",
+        }
+
     search_match = re.match(
         r"^(?:найди|поищи|загугли|погугли|search)\s+(?:(?:в|на)\s+(яндексе?|гугле?|озоне?|вайлдберриз|вб|ютубе?|гитхабе?|yandex|google|ozon|wildberries|youtube|github)\s+)?(.+)$",
         low,

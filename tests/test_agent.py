@@ -738,6 +738,49 @@ class TestAudioAndCLI(unittest.TestCase):
             self.assertTrue(audio_data["ok"])
             self.assertEqual(audio_data["plan"]["args"]["app"], "notepad")
 
+    def test_offline_compound_search_and_dangerous_block(self) -> None:
+        clean_env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in {"MODELSEED_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "STT_BACKEND", "STT_BASE_URL"}
+        }
+        # Compound Russian phrase: "Открой Ozon и найди SSD 2 ТБ"
+        buf_ozon = io.StringIO()
+        with mock.patch.dict(os.environ, clean_env, clear=True), contextlib.redirect_stdout(buf_ozon):
+            rc_ozon = cli.main(["--preset", "modelseed", "--dry-run", "--json", "--once", "Открой Ozon и найди SSD 2 ТБ"])
+        self.assertEqual(rc_ozon, 0)
+        ozon_data = json.loads(buf_ozon.getvalue())
+        self.assertTrue(ozon_data["ok"])
+        self.assertEqual(ozon_data["plan"]["tool"], "web_search")
+        self.assertEqual(ozon_data["plan"]["args"]["engine"], "ozon")
+        self.assertIn("ozon.ru", ozon_data["details"]["url"])
+
+        # Suffix search phrase: "Найди механическую клавиатуру на Озоне"
+        buf_sfx = io.StringIO()
+        with mock.patch.dict(os.environ, clean_env, clear=True), contextlib.redirect_stdout(buf_sfx):
+            rc_sfx = cli.main(["--dry-run", "--json", "--once", "Найди механическую клавиатуру на Озоне"])
+        self.assertEqual(rc_sfx, 0)
+        sfx_data = json.loads(buf_sfx.getvalue())
+        self.assertEqual(sfx_data["plan"]["args"]["engine"], "ozon")
+
+        # Dangerous command must be blocked by PrivacyGuard even in offline dry-run
+        buf_del = io.StringIO()
+        with mock.patch.dict(os.environ, clean_env, clear=True), contextlib.redirect_stdout(buf_del):
+            rc_del = cli.main(["--dry-run", "--json", "--once", "Удали все файлы на рабочем столе"])
+        self.assertEqual(rc_del, 1)
+        del_data = json.loads(buf_del.getvalue())
+        self.assertFalse(del_data["ok"])
+        self.assertTrue(del_data["blocked"])
+
+        # Modelseed preset defaults STT to offline faster-whisper unless STT_BASE_URL is given
+        cfg_ms = AgentConfig.from_env(preset="modelseed", env={"MODELSEED_API_KEY": "sk-test"})
+        self.assertEqual(cfg_ms.stt_backend, "faster-whisper")
+        cfg_ms_api = AgentConfig.from_env(
+            preset="modelseed",
+            env={"MODELSEED_API_KEY": "sk-test", "STT_BASE_URL": "https://api.openai.com/v1"},
+        )
+        self.assertEqual(cfg_ms_api.stt_backend, "api")
+
 
 if __name__ == "__main__":
     unittest.main()
