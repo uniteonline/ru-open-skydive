@@ -1,17 +1,17 @@
-"""Skydive-style floating capsule HUD for Windows (`--hud`, v0.4).
+"""Skydive-style Apple Liquid Glass floating HUD for Windows (`--hud`, v0.4).
 
 Built purely on Python's stdlib `tkinter` + Win32 `ctypes` (zero extra GUI packages):
-  - Clean, uncluttered dark floating capsule bar (collapsible to a compact corner pill)
-  - Live external-window tracker & PrivacyGuard shield (keeps protecting banking apps even
-    when the user clicks the HUD, restores focus before typing/hotkeys, and hides the HUD
-    during Vision screenshots so models see an unobstructed desktop)
-  - Adaptive VAD voice button (`🎙 Голос` -> click again `⏹ Готово` to finish early)
-  - Spotlight-style Russian command bar with placeholder, ↑/↓ history, and RU-layout-safe
-    `Ctrl+V / Ctrl+C / Ctrl+X / Ctrl+A` + right-click context menu
-  - Copyable, scrollable, HUD-tracking Result Card with smart auto-dismiss
-  - Dual-mode Settings card (`☁ Modelseed` curated whitelist + clipboard key auto-detect +
-    0-credit live key check | `🦙 Локальный Ollama` auto-scanning installed local models via
-    `/api/tags`, e.g. `qwen2.5:7b`, without ever leaking them into Modelseed cloud calls).
+  - Apple Liquid Glass translucent floating capsule with smooth rounded corners,
+    upper-dome glass sheen, specular top-rim reflection, and Dynamic Island collapse pill
+  - Live external-window tracker & PrivacyGuard shield (protects banking windows even
+    when clicking the HUD, restores focus before typing/hotkeys, hides HUD during capture)
+  - Adaptive VAD voice pill (`🎙 Голос` -> click again `⏹ Готово` to finish early)
+  - Spotlight-style recessed glass command field with focus glow, placeholder, ↑/↓ history,
+    and RU-layout-safe `Ctrl+V / Ctrl+C / Ctrl+X / Ctrl+A` + dark right-click menu
+  - Copyable, scrollable, HUD-tracking Liquid Glass Result Card with smart auto-dismiss
+  - Native Windows 11 dark-glass Settings window with Apple segmented provider switcher
+    (`☁ Modelseed` curated whitelist + clipboard key auto-detect + 0-credit live verify |
+    `🦙 Локальный Ollama` auto-scanning installed local models via `/api/tags`).
 """
 
 from __future__ import annotations
@@ -55,6 +55,16 @@ from voice_pc_agent.cyrillic_input import (
 )
 from voice_pc_agent.dpi import enable_windows_dpi_awareness, get_primary_monitor
 from voice_pc_agent.fast_tools import FastToolExecutor, try_local_fast_plan
+from voice_pc_agent.glass_ui import (
+    GLASS,
+    GlassEntry,
+    GlassPillButton,
+    GlassSegmentedControl,
+    apply_win32_glass_chrome,
+    apply_win32_round_region,
+    draw_liquid_glass_panel,
+    make_glass_app_icon,
+)
 from voice_pc_agent.llm_router import (
     LLMRouter,
     SessionMemory,
@@ -183,32 +193,6 @@ def apply_ollama_preset_env(
     return AgentConfig.from_env(preset="ollama")
 
 
-def _apply_win32_dark_titlebar(tk_window: Any) -> bool:
-    """Enable native Windows 10/11 dark title bar (`DWMWA_USE_IMMERSIVE_DARK_MODE`) via ctypes."""
-    if sys.platform != "win32":
-        return False
-    try:
-        tk_window.update_idletasks()
-        hwnd = int(tk_window.winfo_id())
-        user32 = ctypes.windll.user32
-        parent = int(user32.GetParent(hwnd))
-        target_hwnd = parent if parent else hwnd
-        dwmapi = ctypes.windll.dwmapi
-        value = ctypes.c_int(1)
-        for attr in (20, 19):
-            res = dwmapi.DwmSetWindowAttribute(
-                ctypes.c_void_p(target_hwnd),
-                ctypes.c_uint(attr),
-                ctypes.byref(value),
-                ctypes.sizeof(value),
-            )
-            if res == 0:
-                return True
-    except Exception:
-        pass
-    return False
-
-
 def _get_foreground_hwnd_and_title() -> tuple[int, str]:
     """Return `(hwnd, title)` of the current Windows foreground window (safe fallback elsewhere)."""
     if sys.platform != "win32":
@@ -246,7 +230,6 @@ def bind_ru_safe_entry_shortcuts(entry: Any, tk_mod: Any) -> None:
     """Fix Windows Tkinter RU-layout (`ЙЦУКЕН`) Ctrl+V/C/X/A and attach a dark right-click menu."""
 
     def _on_ctrl_key(event: Any) -> str | None:
-        # Check Ctrl modifier bit (0x4); match physical Windows VK codes regardless of RU/EN layout.
         if not (getattr(event, "state", 0) & 0x4):
             return None
         kc = getattr(event, "keycode", 0)
@@ -271,9 +254,9 @@ def bind_ru_safe_entry_shortcuts(entry: Any, tk_mod: Any) -> None:
     menu = tk_mod.Menu(
         entry,
         tearoff=0,
-        bg="#1e293b",
-        fg="#f8fafc",
-        activebackground="#0284c7",
+        bg=GLASS["surface"],
+        fg=GLASS["text_primary"],
+        activebackground="#0d72d6",
         activeforeground="#ffffff",
         bd=0,
     )
@@ -301,7 +284,7 @@ def bind_ru_safe_entry_shortcuts(entry: Any, tk_mod: Any) -> None:
 
 
 class SkydiveHUD:
-    """Floating bottom-center Skydive-style desktop capsule UI with voice VAD, Guide & PrivacyGuard."""
+    """Apple Liquid Glass floating desktop capsule UI with voice VAD, Guide & PrivacyGuard."""
 
     def __init__(self, config: AgentConfig, *, env_path: str | Path = ".env", speak: bool = False) -> None:
         self.config = config
@@ -328,26 +311,29 @@ class SkydiveHUD:
         self._ui_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
         self._selected_mode = "auto"  # auto | guide | ask_screen
         self._drag_origin = (0, 0)
-        self._expanded_geometry: tuple[int, int, int, int] = (680, 126, 200, 500)
+        self._expanded_geometry: tuple[int, int, int, int] = (700, 134, 200, 500)
 
+        self._app_icon: Any = None
         self._onboarding_win: Any = None
         self._toast_win: Any = None
+        self._toast_canvas: Any = None
         self._toast_text_widget: Any = None
-        self._toast_frame: Any = None
+        self._toast_copy_btn: GlassPillButton | None = None
         self._toast_full_message: str = ""
+        self._toast_border_color: str = GLASS["accent_cyan"]
         self._toast_hide_after_id: Any = None
         self._toast_hovered: bool = False
 
         self._annotator: ScreenAnnotator | None = None
         self._root: Any = None
-        self._expanded_frame: Any = None
-        self._collapsed_frame: Any = None
+        self._expanded_canvas: Any = None
+        self._collapsed_canvas: Any = None
         self._entry: Any = None
         self._privacy_lbl: Any = None
         self._status_lbl: Any = None
-        self._mode_btn: Any = None
-        self._voice_btn: Any = None
-        self._action_btn: Any = None
+        self._mode_btn: GlassPillButton | None = None
+        self._voice_btn: GlassPillButton | None = None
+        self._action_btn: GlassPillButton | None = None
         self._hotkey_listener: Any = None
 
     def run(self) -> int:
@@ -368,28 +354,34 @@ class SkydiveHUD:
         root.overrideredirect(True)
         root.attributes("-topmost", True)
         try:
-            root.attributes("-alpha", 0.96)
+            root.attributes("-alpha", 0.95)
         except Exception:
             pass
-        root.configure(bg="#0b1120")
+        root.configure(bg=GLASS["backdrop"])
+
+        try:
+            self._app_icon = make_glass_app_icon(tk)
+            root.iconphoto(True, self._app_icon)
+        except Exception:
+            pass
 
         mon = get_primary_monitor()
         _, _, phys_w, phys_h = mon.physical_bounds
-        hud_w = min(700, max(580, int(phys_w * 0.44)))
-        hud_h = 126
+        hud_w = min(710, max(600, int(phys_w * 0.44)))
+        hud_h = 134
         pos_x = max(12, (phys_w - hud_w) // 2)
         pos_y = max(40, phys_h - hud_h - 64)
         self._expanded_geometry = (hud_w, hud_h, pos_x, pos_y)
         root.geometry(f"{hud_w}x{hud_h}+{pos_x}+{pos_y}")
 
         self._build_ui(tk, root)
+        apply_win32_round_region(root, hud_w, hud_h, radius=20)
         self._register_own_hwnd(root)
         self._annotator = ScreenAnnotator(root, enabled=self.config.enable_overlay)
         self._start_global_hotkeys_best_effort()
         self._poll_ui_queue()
         self._poll_privacy_status()
 
-        # Automatically offer visual setup card on first launch when API key is missing
         if not self.config.openai_api_key and self.config.preset != "ollama":
             root.after(300, self._open_onboarding_card)
 
@@ -423,268 +415,302 @@ class SkydiveHUD:
         )
 
     def _ready_status_text(self) -> str:
-        prefix = "Ollama" if self.config.preset == "ollama" else self.config.fast_model
+        prefix = f"Ollama · {self.config.fast_model}" if self.config.preset == "ollama" else self.config.fast_model
         return f"{prefix} · {self.config.hotkey.upper()}"
 
     def _build_ui(self, tk: Any, root: Any) -> None:
-        outer = tk.Frame(root, bg="#0b1120", highlightbackground="#22d3ee", highlightthickness=1)
-        outer.pack(fill="both", expand=True)
-        self._expanded_frame = outer
+        hud_w, hud_h, _, _ = self._expanded_geometry
+        # ==================== EXPANDED LIQUID GLASS CAPSULE ====================
+        canvas = tk.Canvas(
+            root,
+            width=hud_w,
+            height=hud_h,
+            bg=GLASS["backdrop"],
+            highlightthickness=0,
+            bd=0,
+        )
+        canvas.pack(fill="both", expand=True)
+        self._expanded_canvas = canvas
 
-        # Row 1: Clean, uncluttered header — never overflows even at 580px
-        top = tk.Frame(outer, bg="#0f172a", height=30)
-        top.pack(fill="x", padx=2, pady=(2, 0))
-        top.bind("<ButtonPress-1>", self._on_drag_start)
-        top.bind("<B1-Motion>", self._on_drag_move)
+        content = tk.Frame(canvas, bg=GLASS["backdrop"])
+        win_id = canvas.create_window(12, 8, window=content, anchor="nw", width=hud_w - 24, height=hud_h - 16)
+
+        def _redraw_expanded(event: Any = None) -> None:
+            w = max(560, canvas.winfo_width() if event is None else int(event.width))
+            h = max(124, canvas.winfo_height() if event is None else int(event.height))
+            draw_liquid_glass_panel(
+                canvas,
+                w,
+                h,
+                radius=20,
+                fill=GLASS["backdrop"],
+                sheen=GLASS["sheen_soft"],
+                border=GLASS["rim_outer"],
+                specular=GLASS["rim_specular"],
+            )
+            canvas.itemconfigure(win_id, width=max(100, w - 24), height=max(80, h - 16))
+            apply_win32_round_region(root, w, h, radius=20)
+
+        canvas.bind("<Configure>", _redraw_expanded)
+        _redraw_expanded()
+
+        # Row 1: Liquid Glass Header
+        top = tk.Frame(content, bg=GLASS["backdrop"])
+        top.pack(fill="x", pady=(1, 7))
+        for drag_w in (top,):
+            drag_w.bind("<ButtonPress-1>", self._on_drag_start)
+            drag_w.bind("<B1-Motion>", self._on_drag_move)
 
         brand = tk.Label(
             top,
-            text="  ⚡ Skydive",
-            fg="#38bdf8",
-            bg="#0f172a",
+            text="⚡ Skydive",
+            fg=GLASS["accent_cyan"],
+            bg=GLASS["backdrop"],
             font=("Segoe UI", 9, "bold"),
             cursor="fleur",
         )
-        brand.pack(side="left")
+        brand.pack(side="left", padx=(2, 8))
         brand.bind("<ButtonPress-1>", self._on_drag_start)
         brand.bind("<B1-Motion>", self._on_drag_move)
 
         self._privacy_lbl = tk.Label(
             top,
-            text="🛡 Защита",
-            fg="#4ade80",
-            bg="#0f172a",
+            text="● Защита",
+            fg=GLASS["accent_mint"],
+            bg=GLASS["backdrop"],
             font=("Segoe UI", 8, "bold"),
         )
-        self._privacy_lbl.pack(side="left", padx=(8, 6))
+        self._privacy_lbl.pack(side="left", padx=(0, 8))
 
-        # Pack right-side controls BEFORE expanding status label so controls NEVER clip!
-        close_btn = tk.Button(
+        # Right-side frosted glass controls (packed right-to-left so they NEVER clip)
+        GlassPillButton(
             top,
+            tk,
             text="✕",
             command=self._on_close,
-            bg="#0f172a",
-            fg="#94a3b8",
-            activebackground="#ef4444",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 9, "bold"),
-            padx=7,
-            cursor="hand2",
-        )
-        close_btn.pack(side="right")
+            variant="danger_ghost",
+            height=24,
+            pad_x=7,
+            min_width=24,
+            font=("Segoe UI", 8, "bold"),
+            parent_bg=GLASS["backdrop"],
+        ).pack(side="right", padx=(3, 0))
 
-        collapse_btn = tk.Button(
+        GlassPillButton(
             top,
+            tk,
             text="—",
             command=self._toggle_collapse,
-            bg="#0f172a",
-            fg="#94a3b8",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 9, "bold"),
-            padx=6,
-            cursor="hand2",
-        )
-        collapse_btn.pack(side="right")
+            variant="ghost",
+            height=24,
+            pad_x=7,
+            min_width=24,
+            font=("Segoe UI", 8, "bold"),
+            parent_bg=GLASS["backdrop"],
+        ).pack(side="right", padx=(3, 0))
 
-        cfg_btn = tk.Button(
+        GlassPillButton(
             top,
+            tk,
             text="⚙ Настройки",
             command=self._open_onboarding_card,
-            bg="#1e293b",
-            fg="#e2e8f0",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 8),
-            padx=8,
-            pady=2,
-            cursor="hand2",
-        )
-        cfg_btn.pack(side="right", padx=(3, 4), pady=3)
+            variant="frost",
+            height=24,
+            pad_x=9,
+            font=("Segoe UI", 8, "bold"),
+            parent_bg=GLASS["backdrop"],
+        ).pack(side="right", padx=(4, 2))
 
-        self._mode_btn = tk.Button(
+        self._mode_btn = GlassPillButton(
             top,
+            tk,
             text="Авто",
             command=self._cycle_mode,
-            bg="#1e293b",
-            fg="#38bdf8",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="frost_accent",
+            height=24,
+            pad_x=9,
             font=("Segoe UI", 8, "bold"),
-            padx=8,
-            pady=2,
-            cursor="hand2",
+            parent_bg=GLASS["backdrop"],
         )
-        self._mode_btn.pack(side="right", padx=3, pady=3)
+        self._mode_btn.pack(side="right", padx=(4, 0))
 
         self._status_lbl = tk.Label(
             top,
             text=self._ready_status_text(),
-            fg="#94a3b8",
-            bg="#0f172a",
+            fg=GLASS["text_muted"],
+            bg=GLASS["backdrop"],
             font=("Segoe UI", 8),
             anchor="w",
         )
-        self._status_lbl.pack(side="left", fill="x", expand=True, padx=(2, 6))
+        self._status_lbl.pack(side="left", fill="x", expand=True, padx=(0, 6))
         self._status_lbl.bind("<ButtonPress-1>", self._on_drag_start)
         self._status_lbl.bind("<B1-Motion>", self._on_drag_move)
 
-        # Row 2: Voice VAD button + Command Input (with placeholder & RU Ctrl+V) + Smart Run/Stop
-        mid = tk.Frame(outer, bg="#0b1120")
-        mid.pack(fill="x", padx=8, pady=(8, 4))
+        # Row 2: Spotlight Liquid Glass Command Bar
+        mid = tk.Frame(content, bg=GLASS["backdrop"])
+        mid.pack(fill="x", pady=(0, 8))
 
-        self._voice_btn = tk.Button(
+        self._voice_btn = GlassPillButton(
             mid,
+            tk,
             text="🎙 Голос",
             command=self._trigger_voice,
-            bg="#0284c7",
-            fg="#ffffff",
-            activebackground="#0369a1",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="blue",
+            height=34,
+            pad_x=14,
             font=("Segoe UI", 9, "bold"),
-            padx=12,
-            pady=6,
-            cursor="hand2",
+            parent_bg=GLASS["backdrop"],
         )
-        self._voice_btn.pack(side="left", padx=(0, 6))
+        self._voice_btn.pack(side="left", padx=(0, 8))
 
-        self._entry = tk.Entry(
+        self._action_btn = GlassPillButton(
             mid,
-            bg="#111827",
-            fg="#f8fafc",
-            insertbackground="#38bdf8",
-            relief="flat",
-            highlightbackground="#334155",
-            highlightcolor="#22d3ee",
-            highlightthickness=1,
-            font=("Segoe UI", 10),
+            tk,
+            text="▶ Пуск",
+            command=self._on_action_btn,
+            variant="mint",
+            height=34,
+            pad_x=14,
+            font=("Segoe UI", 9, "bold"),
+            parent_bg=GLASS["backdrop"],
         )
-        self._entry.pack(side="left", fill="x", expand=True, ipady=5, padx=(0, 6))
+        self._action_btn.pack(side="right", padx=(8, 0))
+
+        glass_entry = GlassEntry(
+            mid,
+            tk,
+            height=34,
+            font=("Segoe UI", 10),
+            parent_bg=GLASS["backdrop"],
+        )
+        glass_entry.pack(side="left", fill="x", expand=True)
+        self._entry = glass_entry.entry
         bind_ru_safe_entry_shortcuts(self._entry, tk)
-        self._entry.bind("<FocusIn>", self._on_entry_focus_in)
-        self._entry.bind("<FocusOut>", self._on_entry_focus_out)
+        self._entry.bind("<FocusIn>", self._on_entry_focus_in, add="+")
+        self._entry.bind("<FocusOut>", self._on_entry_focus_out, add="+")
         self._entry.bind("<Return>", lambda _e: self._trigger_text())
         self._entry.bind("<Escape>", lambda _e: self._trigger_stop())
         self._entry.bind("<Up>", lambda _e: self._navigate_history(-1))
         self._entry.bind("<Down>", lambda _e: self._navigate_history(1))
         self._set_entry_placeholder()
 
-        self._action_btn = tk.Button(
-            mid,
-            text="▶ Пуск",
-            command=self._on_action_btn,
-            bg="#10b981",
-            fg="#052e16",
-            activebackground="#059669",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 9, "bold"),
-            padx=12,
-            pady=6,
-            cursor="hand2",
-        )
-        self._action_btn.pack(side="left")
-
-        # Row 3: 4 one-click Skydive quick-action chips
-        chips = tk.Frame(outer, bg="#0b1120")
-        chips.pack(fill="x", padx=8, pady=(2, 6))
+        # Row 3: 4 Translucent Frosted Quick-Action Glass Pills
+        chips = tk.Frame(content, bg=GLASS["backdrop"])
+        chips.pack(fill="x")
         for wf in QUICK_WORKFLOWS:
-            btn = tk.Button(
+            GlassPillButton(
                 chips,
+                tk,
                 text=wf["label"],
                 command=lambda w=wf: self._run_command_async(
                     w["command"],
                     force_mode=None if w["mode"] == "auto" else w["mode"],
                 ),
-                bg="#162033",
-                fg="#cbd5e1",
-                activebackground="#1e293b",
-                activeforeground="#38bdf8",
-                bd=0,
+                variant="frost",
+                height=26,
+                pad_x=10,
                 font=("Segoe UI", 8),
-                padx=9,
-                pady=3,
-                cursor="hand2",
-            )
-            btn.pack(side="left", padx=(0, 6))
+                parent_bg=GLASS["backdrop"],
+            ).pack(side="left", padx=(0, 6))
 
-        # Collapsed compact corner pill (hidden initially)
-        pill = tk.Frame(root, bg="#0f172a", highlightbackground="#22d3ee", highlightthickness=1)
-        self._collapsed_frame = pill
+        # ==================== COLLAPSED DYNAMIC ISLAND PILL ====================
+        pill_w, pill_h = 260, 44
+        pill_canvas = tk.Canvas(
+            root,
+            width=pill_w,
+            height=pill_h,
+            bg=GLASS["backdrop"],
+            highlightthickness=0,
+            bd=0,
+        )
+        self._collapsed_canvas = pill_canvas
+        pill_inner = tk.Frame(pill_canvas, bg=GLASS["backdrop"])
+        pill_win_id = pill_canvas.create_window(16, 8, window=pill_inner, anchor="nw", width=pill_w - 32, height=pill_h - 16)
+
+        def _redraw_pill(event: Any = None) -> None:
+            w = max(220, pill_canvas.winfo_width() if event is None else int(event.width))
+            h = max(40, pill_canvas.winfo_height() if event is None else int(event.height))
+            draw_liquid_glass_panel(
+                pill_canvas,
+                w,
+                h,
+                radius=h // 2,
+                fill=GLASS["backdrop"],
+                sheen=GLASS["sheen_soft"],
+                border=GLASS["rim_outer"],
+                specular=GLASS["rim_specular"],
+            )
+            pill_canvas.itemconfigure(pill_win_id, width=max(120, w - 32), height=max(24, h - 16))
+            if self._collapsed:
+                apply_win32_round_region(root, w, h, radius=h // 2)
+
+        pill_canvas.bind("<Configure>", _redraw_pill)
+        _redraw_pill()
+
         pill_brand = tk.Label(
-            pill,
-            text="  ⚡ Skydive",
-            fg="#38bdf8",
-            bg="#0f172a",
+            pill_inner,
+            text="⚡ Skydive",
+            fg=GLASS["accent_cyan"],
+            bg=GLASS["backdrop"],
             font=("Segoe UI", 9, "bold"),
             cursor="fleur",
         )
-        pill_brand.pack(side="left")
+        pill_brand.pack(side="left", padx=(2, 4))
         pill_brand.bind("<ButtonPress-1>", self._on_drag_start)
         pill_brand.bind("<B1-Motion>", self._on_drag_move)
 
-        tk.Button(
-            pill,
+        GlassPillButton(
+            pill_inner,
+            tk,
             text="✕",
             command=self._on_close,
-            bg="#0f172a",
-            fg="#94a3b8",
-            activebackground="#ef4444",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 9, "bold"),
-            padx=6,
-            cursor="hand2",
-        ).pack(side="right")
+            variant="danger_ghost",
+            height=26,
+            pad_x=7,
+            min_width=26,
+            font=("Segoe UI", 8, "bold"),
+            parent_bg=GLASS["backdrop"],
+        ).pack(side="right", padx=(3, 0))
 
-        tk.Button(
-            pill,
+        GlassPillButton(
+            pill_inner,
+            tk,
             text="↗",
             command=self._toggle_collapse,
-            bg="#1e293b",
-            fg="#e2e8f0",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="frost",
+            height=26,
+            pad_x=8,
+            min_width=28,
             font=("Segoe UI", 9, "bold"),
-            padx=7,
-            pady=2,
-            cursor="hand2",
-        ).pack(side="right", padx=3, pady=3)
+            parent_bg=GLASS["backdrop"],
+        ).pack(side="right", padx=(3, 0))
 
-        tk.Button(
-            pill,
+        GlassPillButton(
+            pill_inner,
+            tk,
             text="🎙",
             command=self._expand_and_voice,
-            bg="#0284c7",
-            fg="#ffffff",
-            activebackground="#0369a1",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="blue",
+            height=26,
+            pad_x=9,
+            min_width=32,
             font=("Segoe UI", 9, "bold"),
-            padx=8,
-            pady=2,
-            cursor="hand2",
-        ).pack(side="right", padx=3, pady=3)
+            parent_bg=GLASS["backdrop"],
+        ).pack(side="right", padx=(3, 0))
 
     def _set_entry_placeholder(self) -> None:
         if self._entry is None:
             return
         self._entry.delete(0, "end")
         self._entry.insert(0, COMMAND_PLACEHOLDER)
-        self._entry.configure(fg="#64748b")
+        self._entry.configure(fg=GLASS["text_placeholder"])
         self._placeholder_active = True
 
     def _clear_entry_placeholder(self) -> None:
         if self._entry is None or not self._placeholder_active:
             return
         self._entry.delete(0, "end")
-        self._entry.configure(fg="#f8fafc")
+        self._entry.configure(fg=GLASS["text_primary"])
         self._placeholder_active = False
 
     def _on_entry_focus_in(self, _event: Any = None) -> None:
@@ -715,32 +741,33 @@ class SkydiveHUD:
         return "break"
 
     def _toggle_collapse(self) -> None:
-        if self._root is None or self._expanded_frame is None or self._collapsed_frame is None:
+        if self._root is None or self._expanded_canvas is None or self._collapsed_canvas is None:
             return
         if not self._collapsed:
             self._expanded_geometry = (
-                max(580, self._root.winfo_width()),
-                max(120, self._root.winfo_height()),
+                max(600, self._root.winfo_width()),
+                max(130, self._root.winfo_height()),
                 self._root.winfo_x(),
                 self._root.winfo_y(),
             )
-            self._expanded_frame.pack_forget()
-            self._collapsed_frame.pack(fill="both", expand=True)
-            pill_w, pill_h = 224, 36
-            _, _, hx, hy = self._expanded_geometry
-            ew, eh, _, _ = self._expanded_geometry
+            self._expanded_canvas.pack_forget()
+            self._collapsed_canvas.pack(fill="both", expand=True)
+            pill_w, pill_h = 260, 44
+            ew, eh, hx, hy = self._expanded_geometry
             px = max(12, hx + ew - pill_w)
             py = max(40, hy + eh - pill_h)
+            self._collapsed = True
             self._root.geometry(f"{pill_w}x{pill_h}+{px}+{py}")
+            apply_win32_round_region(self._root, pill_w, pill_h, radius=pill_h // 2)
             if self._toast_win is not None and self._toast_win.winfo_exists():
                 self._toast_win.withdraw()
-            self._collapsed = True
         else:
-            self._collapsed_frame.pack_forget()
-            self._expanded_frame.pack(fill="both", expand=True)
+            self._collapsed_canvas.pack_forget()
+            self._expanded_canvas.pack(fill="both", expand=True)
             ew, eh, hx, hy = self._expanded_geometry
-            self._root.geometry(f"{ew}x{eh}+{hx}+{hy}")
             self._collapsed = False
+            self._root.geometry(f"{ew}x{eh}+{hx}+{hy}")
+            apply_win32_round_region(self._root, ew, eh, radius=20)
 
     def _expand_and_voice(self) -> None:
         if self._collapsed:
@@ -751,19 +778,9 @@ class SkydiveHUD:
         if self._action_btn is None:
             return
         if busy:
-            self._action_btn.configure(
-                text="■ Стоп",
-                bg="#dc2626",
-                fg="#ffffff",
-                activebackground="#b91c1c",
-            )
+            self._action_btn.configure_pill(text="■ Стоп", variant="ruby")
         else:
-            self._action_btn.configure(
-                text="▶ Пуск",
-                bg="#10b981",
-                fg="#052e16",
-                activebackground="#059669",
-            )
+            self._action_btn.configure_pill(text="▶ Пуск", variant="mint")
 
     def _on_action_btn(self) -> None:
         if self._busy:
@@ -797,8 +814,8 @@ class SkydiveHUD:
         idx = (order.index(self._selected_mode) + 1) % len(order)
         self._selected_mode = order[idx]
         if self._mode_btn is not None:
-            self._mode_btn.configure(text=labels[self._selected_mode])
-        self._show_toast(hints[self._selected_mode], "#38bdf8", auto_hide_ms=4500)
+            self._mode_btn.configure_pill(text=labels[self._selected_mode])
+        self._show_toast(hints[self._selected_mode], GLASS["accent_cyan"], auto_hide_ms=4500)
 
     def _trigger_text(self) -> None:
         if self._entry is None or self._placeholder_active:
@@ -818,10 +835,9 @@ class SkydiveHUD:
     def _trigger_voice(self) -> None:
         if self._collapsed:
             self._toggle_collapse()
-        # Second click while recording finishes VAD cleanly and transcribes immediately!
         if self._recording_voice:
             self._voice_stop_event.set()
-            self._set_status("Распознаю речь...", "#fbbf24")
+            self._set_status("Распознаю речь...", GLASS["accent_amber"])
             return
         if self._busy:
             return
@@ -831,9 +847,9 @@ class SkydiveHUD:
         self.abort_event.clear()
         self._voice_stop_event.clear()
         self._sync_action_button(True)
-        self._set_status("🎙 Слушаю... (или нажмите «Готово»)", "#38bdf8")
+        self._set_status("🎙 Слушаю... (или нажмите «Готово»)", GLASS["accent_cyan"])
         if self._voice_btn is not None:
-            self._voice_btn.configure(text="⏹ Готово", bg="#ea580c")
+            self._voice_btn.configure_pill(text="⏹ Готово", variant="amber")
 
         def _worker() -> None:
             try:
@@ -846,10 +862,10 @@ class SkydiveHUD:
                 )
                 self._recording_voice = False
                 if self.abort_event.is_set():
-                    self._ui_queue.put(("toast", ("Запись отменена.", "#94a3b8", 4000)))
+                    self._ui_queue.put(("toast", ("Запись отменена.", GLASS["text_muted"], 4000)))
                     return
                 self._ui_queue.put(("voice_done", None))
-                self._ui_queue.put(("status", ("Распознаю речь...", "#fbbf24")))
+                self._ui_queue.put(("status", ("Распознаю речь...", GLASS["accent_amber"])))
                 stt = WhisperSTTClient(
                     transcriptions_url=self.config.stt_transcriptions_url(),
                     api_key=self.config.stt_api_key,
@@ -858,21 +874,21 @@ class SkydiveHUD:
                     backend=self.config.stt_backend,
                     timeout=self.config.timeout_seconds,
                     local_model_size=self.config.stt_local_model,
-                    on_status=lambda msg: self._ui_queue.put(("status", (msg, "#fbbf24"))),
+                    on_status=lambda msg: self._ui_queue.put(("status", (msg, GLASS["accent_amber"]))),
                 )
                 transcript = stt.transcribe_bytes(wav_bytes, filename="hud_vad.wav")
                 if not transcript:
                     self._ui_queue.put(
-                        ("toast", ("Речь не распознана — попробуйте сказать чуть громче.", "#f59e0b", 6000))
+                        ("toast", ("Речь не распознана — попробуйте сказать чуть громче.", GLASS["accent_amber"], 6000))
                     )
                     return
-                self._ui_queue.put(("toast", (f"🎙 «{transcript}»", "#38bdf8", 5000)))
+                self._ui_queue.put(("toast", (f"🎙 «{transcript}»", GLASS["accent_cyan"], 5000)))
                 force = None if self._selected_mode == "auto" else self._selected_mode
                 self._execute_command_sync(transcript, force_mode=force)
             except Exception as exc:
                 self._recording_voice = False
                 friendly = format_friendly_error_ru(exc)
-                self._ui_queue.put(("toast", (friendly, "#f87171", 0)))
+                self._ui_queue.put(("toast", (friendly, GLASS["accent_coral"], 0)))
             finally:
                 self._recording_voice = False
                 self._ui_queue.put(("idle", None))
@@ -885,24 +901,24 @@ class SkydiveHUD:
         if self._annotator is not None:
             self._annotator.clear()
         if self._busy:
-            self._set_status("⛔ Остановлено", "#f87171")
-            self._show_toast("Выполнение остановлено (Стоп / Esc).", "#f87171", auto_hide_ms=4500)
+            self._set_status("⛔ Остановлено", GLASS["accent_coral"])
+            self._show_toast("Выполнение остановлено (Стоп / Esc).", GLASS["accent_coral"], auto_hide_ms=4500)
 
     def _run_command_async(self, command: str, *, force_mode: str | None = None) -> None:
         if self._busy:
-            self._show_toast("Агент уже выполняет команду — нажмите «■ Стоп», чтобы прервать.", "#f59e0b", auto_hide_ms=4000)
+            self._show_toast("Агент уже выполняет команду — нажмите «■ Стоп», чтобы прервать.", GLASS["accent_amber"], auto_hide_ms=4000)
             return
         self._busy = True
         self.abort_event.clear()
         self._sync_action_button(True)
-        self._set_status("⚙ Выполняю…", "#38bdf8")
+        self._set_status("⚙ Выполняю…", GLASS["accent_cyan"])
 
         def _worker() -> None:
             try:
                 self._execute_command_sync(command, force_mode=force_mode)
             except Exception as exc:
                 friendly = format_friendly_error_ru(exc)
-                self._ui_queue.put(("toast", (friendly, "#f87171", 0)))
+                self._ui_queue.put(("toast", (friendly, GLASS["accent_coral"], 0)))
                 if "401" in str(exc) or "invalid token" in str(exc).lower():
                     self._ui_queue.put(("open_onboarding", None))
             finally:
@@ -939,7 +955,6 @@ class SkydiveHUD:
         return self._last_external_title
 
     def _execute_command_sync(self, command: str, *, force_mode: str | None = None) -> None:
-        # Offline preview without API key
         if not self.config.openai_api_key and self.config.preset != "ollama":
             local_plan = try_local_fast_plan(command)
             if local_plan is not None:
@@ -953,7 +968,7 @@ class SkydiveHUD:
                         "toast",
                         (
                             res.message_ru,
-                            "#4ade80" if res.ok else "#f87171",
+                            GLASS["accent_mint"] if res.ok else GLASS["accent_coral"],
                             6500 if res.ok else 0,
                         ),
                     )
@@ -965,7 +980,7 @@ class SkydiveHUD:
                     (
                         "Для экранных команд (Vision, «Объясни экран» и «Покажи кнопку») "
                         "добавьте бесплатный ключ Modelseed или выберите локальный Ollama.",
-                        "#f59e0b",
+                        GLASS["accent_amber"],
                         0,
                     ),
                 )
@@ -973,7 +988,6 @@ class SkydiveHUD:
             self._ui_queue.put(("open_onboarding", None))
             return
 
-        # Restore focus to user's app before running commands so typing/hotkeys never hit the HUD!
         if force_mode is None and self._last_external_hwnd:
             low_cmd = command.lower()
             if any(k in low_cmd for k in ("напечатай", "введи", "напиши", "нажми", "скопируй", "вставь", "сверни", "закрой")):
@@ -990,13 +1004,13 @@ class SkydiveHUD:
                 act = evt.get("action") or {}
                 reason = str(act.get("reason") or act.get("action") or "")
                 step_no = evt.get("step", 1)
-                self._ui_queue.put(("status", (f"Шаг {step_no}: {reason[:34]}", "#38bdf8")))
+                self._ui_queue.put(("status", (f"Шаг {step_no}: {reason[:34]}", GLASS["accent_cyan"])))
             elif etype == "guide":
-                self._ui_queue.put(("status", (f"🎯 {str(evt.get('label_ru', ''))[:34]}", "#fbbf24")))
+                self._ui_queue.put(("status", (f"🎯 {str(evt.get('label_ru', ''))[:34]}", GLASS["accent_amber"])))
             elif etype == "blocked_privacy":
-                self._ui_queue.put(("toast", (str(evt.get("reason") or "Заблокировано PrivacyGuard"), "#f87171", 0)))
+                self._ui_queue.put(("toast", (str(evt.get("reason") or "Заблокировано PrivacyGuard"), GLASS["accent_coral"], 0)))
             elif etype == "paused_user_takeover":
-                self._ui_queue.put(("toast", (str(evt.get("message") or "Управление передано вам."), "#fbbf24", 7000)))
+                self._ui_queue.put(("toast", (str(evt.get("message") or "Управление передано вам."), GLASS["accent_amber"], 7000)))
 
         def _confirm(action: dict[str, Any], reason: str) -> bool:
             detail = json.dumps(action, ensure_ascii=False)
@@ -1018,8 +1032,7 @@ class SkydiveHUD:
             force_mode=force_mode,
         )
         reply_text = str(outcome["reply_ru"])
-        color = "#4ade80" if outcome["ok"] else "#f87171"
-        # Keep detailed screen explanations and errors visible until user dismisses; auto-hide short confirmations.
+        color = GLASS["accent_mint"] if outcome["ok"] else GLASS["accent_coral"]
         is_long_or_error = (not outcome["ok"]) or outcome.get("mode") == "ask_screen" or len(reply_text) > 120
         auto_hide_ms = 0 if is_long_or_error else 8000
         self._ui_queue.put(("toast", (reply_text, color, auto_hide_ms)))
@@ -1035,9 +1048,9 @@ class SkydiveHUD:
             except Exception:
                 pass
 
-    def _set_status(self, text: str, color: str = "#94a3b8") -> None:
+    def _set_status(self, text: str, color: str = GLASS["text_muted"]) -> None:
         if self._status_lbl is not None:
-            self._status_lbl.configure(text=text[:42], fg=color)
+            self._status_lbl.configure(text=text[:40], fg=color)
 
     def _cancel_toast_timer(self) -> None:
         if self._root is not None and self._toast_hide_after_id is not None:
@@ -1074,7 +1087,7 @@ class SkydiveHUD:
             hy = self._root.winfo_y()
             hw = self._root.winfo_width()
             tx = max(12, hx + (hw - tw) // 2)
-            ty = max(16, hy - th - 10)
+            ty = max(16, hy - th - 12)
             self._toast_win.geometry(f"+{tx}+{ty}")
         except Exception:
             pass
@@ -1082,7 +1095,7 @@ class SkydiveHUD:
     def _show_toast(
         self,
         message: str,
-        border_color: str = "#38bdf8",
+        border_color: str = GLASS["accent_cyan"],
         *,
         auto_hide_ms: int = 8000,
     ) -> None:
@@ -1094,35 +1107,41 @@ class SkydiveHUD:
             return
 
         self._toast_full_message = message
+        self._toast_border_color = border_color
         self._cancel_toast_timer()
 
         if self._toast_win is None or not self._toast_win.winfo_exists():
             win = tk.Toplevel(self._root)
             win.overrideredirect(True)
             win.attributes("-topmost", True)
-            win.configure(bg="#0f172a")
-            frame = tk.Frame(win, bg="#0f172a", highlightbackground=border_color, highlightthickness=1)
-            frame.pack(fill="both", expand=True)
+            try:
+                win.attributes("-alpha", 0.94)
+            except Exception:
+                pass
+            win.configure(bg=GLASS["backdrop"])
 
-            body_row = tk.Frame(frame, bg="#0f172a")
-            body_row.pack(fill="both", expand=True, padx=(10, 4), pady=7)
+            t_canvas = tk.Canvas(win, bg=GLASS["backdrop"], highlightthickness=0, bd=0)
+            t_canvas.pack(fill="both", expand=True)
+
+            body_row = tk.Frame(t_canvas, bg=GLASS["backdrop"])
+            t_win_id = t_canvas.create_window(14, 10, window=body_row, anchor="nw")
 
             txt = tk.Text(
                 body_row,
-                bg="#0f172a",
-                fg="#f1f5f9",
+                bg=GLASS["backdrop"],
+                fg=GLASS["text_primary"],
                 bd=0,
                 highlightthickness=0,
                 wrap="word",
                 font=("Segoe UI", 9),
-                width=68,
+                width=66,
                 height=2,
                 cursor="arrow",
             )
             txt.pack(side="left", fill="both", expand=True)
 
-            actions_col = tk.Frame(body_row, bg="#0f172a")
-            actions_col.pack(side="right", anchor="ne", padx=(6, 2))
+            actions_col = tk.Frame(body_row, bg=GLASS["backdrop"])
+            actions_col.pack(side="right", anchor="ne", padx=(8, 0))
 
             def _copy_toast() -> None:
                 text_to_copy = self._toast_full_message
@@ -1135,39 +1154,40 @@ class SkydiveHUD:
                         self._root.clipboard_append(text_to_copy)
                     except Exception:
                         pass
-                copy_btn.configure(text="✓", fg="#4ade80")
-                if self._root is not None:
-                    self._root.after(1400, lambda: copy_btn.winfo_exists() and copy_btn.configure(text="📋", fg="#94a3b8"))
+                if self._toast_copy_btn is not None:
+                    self._toast_copy_btn.configure_pill(text="✓", variant="mint")
+                    if self._root is not None:
+                        self._root.after(
+                            1400,
+                            lambda: self._toast_copy_btn and self._toast_copy_btn.configure_pill(text="📋", variant="ghost"),
+                        )
 
-            copy_btn = tk.Button(
+            self._toast_copy_btn = GlassPillButton(
                 actions_col,
+                tk,
                 text="📋",
                 command=_copy_toast,
-                bg="#0f172a",
-                fg="#94a3b8",
-                activebackground="#1e293b",
-                activeforeground="#f8fafc",
-                bd=0,
-                font=("Segoe UI", 9),
-                padx=5,
-                cursor="hand2",
+                variant="ghost",
+                height=24,
+                pad_x=7,
+                min_width=26,
+                font=("Segoe UI", 8),
+                parent_bg=GLASS["backdrop"],
             )
-            copy_btn.pack(side="left")
+            self._toast_copy_btn.pack(side="left", padx=(0, 4))
 
-            dismiss = tk.Button(
+            GlassPillButton(
                 actions_col,
+                tk,
                 text="✕",
                 command=win.withdraw,
-                bg="#0f172a",
-                fg="#94a3b8",
-                activebackground="#334155",
-                activeforeground="#ffffff",
-                bd=0,
-                font=("Segoe UI", 9, "bold"),
-                padx=6,
-                cursor="hand2",
-            )
-            dismiss.pack(side="left")
+                variant="danger_ghost",
+                height=24,
+                pad_x=7,
+                min_width=24,
+                font=("Segoe UI", 8, "bold"),
+                parent_bg=GLASS["backdrop"],
+            ).pack(side="left")
 
             def _on_enter(_e: Any) -> None:
                 self._toast_hovered = True
@@ -1179,19 +1199,13 @@ class SkydiveHUD:
             win.bind("<Leave>", _on_leave)
             self._register_own_hwnd(win)
             self._toast_win = win
-            self._toast_frame = frame
+            self._toast_canvas = t_canvas
             self._toast_text_widget = txt
-        else:
-            if self._toast_frame is not None:
-                try:
-                    self._toast_frame.configure(highlightbackground=border_color)
-                except Exception:
-                    pass
+            win._body_win_id = t_win_id  # type: ignore[attr-defined]
 
-        # Compute clean wrapped line count (1..10 lines) so long answers scroll and short toasts stay sleek
         est_lines = 0
         for paragraph in (message or "").splitlines() or [""]:
-            est_lines += max(1, (len(paragraph) + 65) // 66)
+            est_lines += max(1, (len(paragraph) + 63) // 64)
         display_lines = max(1, min(10, est_lines))
 
         txt = self._toast_text_widget
@@ -1200,16 +1214,30 @@ class SkydiveHUD:
         txt.insert("1.0", message)
         txt.configure(state="disabled")
 
-        self._toast_win.deiconify()
-        self._toast_win.update_idletasks()
-        tw = min(680, max(420, self._toast_win.winfo_reqwidth()))
-        th = max(44, min(250, self._toast_win.winfo_reqheight()))
+        tw = 610
+        th = max(50, min(240, display_lines * 19 + 24))
         hx = self._root.winfo_x()
         hy = self._root.winfo_y()
         hw = self._root.winfo_width()
         tx = max(12, hx + (hw - tw) // 2)
-        ty = max(16, hy - th - 10)
+        ty = max(16, hy - th - 12)
+
+        self._toast_win.deiconify()
         self._toast_win.geometry(f"{tw}x{th}+{tx}+{ty}")
+        self._toast_canvas.configure(width=tw, height=th)
+        self._toast_canvas.itemconfigure(self._toast_win._body_win_id, width=tw - 28, height=th - 20)  # type: ignore[attr-defined]
+        draw_liquid_glass_panel(
+            self._toast_canvas,
+            tw,
+            th,
+            radius=16,
+            fill=GLASS["backdrop"],
+            sheen=GLASS["sheen_soft"],
+            border=GLASS["rim_outer"],
+            specular=GLASS["rim_specular"],
+            accent_bar=border_color,
+        )
+        apply_win32_round_region(self._toast_win, tw, th, radius=16)
         self._toast_win.lift()
 
         if auto_hide_ms > 0:
@@ -1232,69 +1260,77 @@ class SkydiveHUD:
         win = tk.Toplevel(self._root)
         win.title(SETTINGS_WINDOW_TITLE)
         win.attributes("-topmost", True)
-        win.configure(bg="#0f172a")
+        win.configure(bg=GLASS["backdrop"])
         win.resizable(False, False)
         self._onboarding_win = win
-        _apply_win32_dark_titlebar(win)
-        self._register_own_hwnd(win)
 
-        win_w, win_h = 568, 492
+        try:
+            if self._app_icon is None:
+                self._app_icon = make_glass_app_icon(tk)
+            win.iconphoto(False, self._app_icon)
+        except Exception:
+            pass
+
+        win_w, win_h = 584, 514
         mon = get_primary_monitor()
         _, _, phys_w, phys_h = mon.physical_bounds
         hx = self._root.winfo_x()
         hy = self._root.winfo_y()
         hw = self._root.winfo_width()
         wx = max(16, min(phys_w - win_w - 16, hx + (hw - win_w) // 2))
-        # Place cleanly ABOVE the HUD accounting for ~32px Windows title bar + 16px breathing gap
         wy = max(24, min(phys_h - win_h - 60, hy - win_h - 48))
         win.geometry(f"{win_w}x{win_h}+{wx}+{wy}")
+
+        apply_win32_glass_chrome(win, dark_titlebar=True, rounded_corners=True, alpha=0.96)
+        self._register_own_hwnd(win)
 
         try:
             style = ttk.Style(win)
             if "clam" in style.theme_names():
                 style.theme_use("clam")
             style.configure(
-                "Skydive.TCombobox",
-                fieldbackground="#1e293b",
-                background="#334155",
-                foreground="#f8fafc",
-                arrowcolor="#38bdf8",
-                bordercolor="#334155",
-                lightcolor="#334155",
-                darkcolor="#1e293b",
+                "Glass.TCombobox",
+                fieldbackground=GLASS["well_bg"],
+                background=GLASS["surface"],
+                foreground=GLASS["text_primary"],
+                arrowcolor=GLASS["accent_cyan"],
+                bordercolor=GLASS["well_border"],
+                lightcolor=GLASS["well_border"],
+                darkcolor=GLASS["well_bg"],
+                padding=5,
             )
             style.map(
-                "Skydive.TCombobox",
-                fieldbackground=[("readonly", "#1e293b")],
-                foreground=[("readonly", "#f8fafc")],
-                selectbackground=[("readonly", "#1e293b")],
-                selectforeground=[("readonly", "#f8fafc")],
+                "Glass.TCombobox",
+                fieldbackground=[("readonly", GLASS["well_bg"]), ("focus", GLASS["well_bg"])],
+                foreground=[("readonly", GLASS["text_primary"])],
+                bordercolor=[("focus", GLASS["accent_cyan"])],
+                selectbackground=[("readonly", GLASS["well_bg"])],
+                selectforeground=[("readonly", GLASS["text_primary"])],
             )
         except Exception:
             pass
+
+        # Luminous Liquid Glass top accent bar inside window
+        top_glow = tk.Canvas(win, height=3, bg=GLASS["backdrop"], highlightthickness=0, bd=0)
+        top_glow.pack(fill="x")
+        top_glow.create_line(24, 1, win_w - 24, 1, fill=GLASS["rim_specular"], width=1)
 
         # Header
         tk.Label(
             win,
             text="⚡ Настройка ru-open-skydive",
-            fg="#38bdf8",
-            bg="#0f172a",
+            fg=GLASS["accent_cyan"],
+            bg=GLASS["backdrop"],
             font=("Segoe UI", 12, "bold"),
-        ).pack(anchor="w", padx=18, pady=(14, 2))
+        ).pack(anchor="w", padx=20, pady=(12, 2))
 
         tk.Label(
             win,
             text="Выберите облако Modelseed (работает в РФ без VPN) или свои локальные модели Ollama.",
-            fg="#94a3b8",
-            bg="#0f172a",
+            fg=GLASS["text_muted"],
+            bg=GLASS["backdrop"],
             font=("Segoe UI", 9),
-        ).pack(anchor="w", padx=18, pady=(0, 10))
-
-        # Segmented Provider Switcher: Cloud Modelseed vs Local Ollama
-        tab_bar = tk.Frame(win, bg="#1e293b", padx=3, pady=3)
-        tab_bar.pack(fill="x", padx=18, pady=(0, 12))
-        tab_bar.columnconfigure(0, weight=1)
-        tab_bar.columnconfigure(1, weight=1)
+        ).pack(anchor="w", padx=20, pady=(0, 12))
 
         active_provider = tk.StringVar(value="ollama" if self.config.preset == "ollama" else "modelseed")
         feedback_lbl_ref: list[Any] = []
@@ -1303,60 +1339,37 @@ class SkydiveHUD:
             if feedback_lbl_ref and feedback_lbl_ref[0].winfo_exists():
                 feedback_lbl_ref[0].configure(text=msg, fg=color)
 
-        cloud_tab_btn = tk.Button(
-            tab_bar,
-            text="☁ Modelseed (облако · без VPN)",
-            bd=0,
-            font=("Segoe UI", 9, "bold"),
-            pady=6,
-            cursor="hand2",
-        )
-        cloud_tab_btn.grid(row=0, column=0, sticky="ew", padx=(0, 2))
+        # Apple Liquid Glass Segmented Tab Control
+        segmented_holder = tk.Frame(win, bg=GLASS["backdrop"])
+        segmented_holder.pack(fill="x", padx=20, pady=(0, 12))
 
-        ollama_tab_btn = tk.Button(
-            tab_bar,
-            text="🦙 Локальный Ollama (на ПК)",
-            bd=0,
-            font=("Segoe UI", 9, "bold"),
-            pady=6,
-            cursor="hand2",
+        # Elevated frosted glass card container with delicate hairline divider
+        card_outer = tk.Frame(
+            win,
+            bg=GLASS["surface"],
+            highlightbackground=GLASS["divider"],
+            highlightthickness=1,
         )
-        ollama_tab_btn.grid(row=0, column=1, sticky="ew", padx=(2, 0))
-
-        # Container holding the active provider pane
-        body = tk.Frame(win, bg="#0f172a")
-        body.pack(fill="both", expand=True, padx=18)
+        card_outer.pack(fill="x", padx=20, pady=(0, 10))
+        body = tk.Frame(card_outer, bg=GLASS["surface"])
+        body.pack(fill="both", expand=True, padx=14, pady=12)
 
         # ==================== PANE 1: MODELSEED CLOUD ====================
-        cloud_pane = tk.Frame(body, bg="#0f172a")
+        cloud_pane = tk.Frame(body, bg=GLASS["surface"])
 
         tk.Label(
             cloud_pane,
             text="API-ключ Modelseed (200+ бесплатных кредитов без карты):",
-            fg="#cbd5e1",
-            bg="#0f172a",
+            fg=GLASS["text_secondary"],
+            bg=GLASS["surface"],
             font=("Segoe UI", 8, "bold"),
-        ).pack(anchor="w", pady=(0, 4))
+        ).pack(anchor="w", pady=(0, 5))
 
-        key_row = tk.Frame(cloud_pane, bg="#0f172a")
+        key_row = tk.Frame(cloud_pane, bg=GLASS["surface"])
         key_row.pack(fill="x", pady=(0, 10))
 
         initial_key = self.config.openai_api_key if self.config.openai_api_key != "ollama" else ""
         key_var = tk.StringVar(value=initial_key)
-        key_entry = tk.Entry(
-            key_row,
-            textvariable=key_var,
-            bg="#1e293b",
-            fg="#f8fafc",
-            insertbackground="#38bdf8",
-            relief="flat",
-            highlightbackground="#334155",
-            highlightcolor="#22d3ee",
-            highlightthickness=1,
-            font=("Consolas", 10),
-        )
-        key_entry.pack(side="left", fill="x", expand=True, ipady=6, padx=(0, 6))
-        bind_ru_safe_entry_shortcuts(key_entry, tk)
 
         def _read_clipboard_safe() -> str:
             clip = get_clipboard_text()
@@ -1370,32 +1383,17 @@ class SkydiveHUD:
         def _paste_key_btn() -> None:
             clip = _read_clipboard_safe().strip()
             if not clip:
-                _set_feedback("Буфер обмена пуст — скопируйте ключ на console.modelseed.dev.", "#f59e0b")
+                _set_feedback("Буфер обмена пуст — скопируйте ключ на console.modelseed.dev.", GLASS["accent_amber"])
                 return
             key_var.set(clip)
-            _set_feedback("Ключ вставлен — нажмите «Сохранить и проверить».", "#38bdf8")
-
-        tk.Button(
-            key_row,
-            text="📋 Вставить",
-            command=_paste_key_btn,
-            bg="#1e293b",
-            fg="#e2e8f0",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 8, "bold"),
-            padx=10,
-            pady=7,
-            cursor="hand2",
-        ).pack(side="left", padx=(0, 5))
+            _set_feedback("Ключ вставлен — нажмите «Сохранить и проверить».", GLASS["accent_cyan"])
 
         def _verify_cloud_async(raw_key_override: str | None = None) -> None:
             rk = (raw_key_override if raw_key_override is not None else key_var.get()).strip()
             if not rk:
-                _set_feedback("Вставьте ключ (sk-...) или нажмите «Получить ключ».", "#f59e0b")
+                _set_feedback("Вставьте ключ (sk-...) или нажмите «Получить ключ».", GLASS["accent_amber"])
                 return
-            _set_feedback("⏳ Проверяю ключ на ruapi.modelseed.dev...", "#38bdf8")
+            _set_feedback("⏳ Проверяю ключ на ruapi.modelseed.dev...", GLASS["accent_cyan"])
             chosen_f = sanitize_modelseed_model(parse_model_option(cloud_fast_var.get()), default=DEFAULT_FAST_MODEL)
             chosen_v = sanitize_modelseed_model(parse_model_option(cloud_vision_var.get()), default=DEFAULT_VISION_MODEL)
             probe_cfg = AgentConfig.from_env(
@@ -1413,26 +1411,49 @@ class SkydiveHUD:
 
                 def _update() -> None:
                     if win.winfo_exists():
-                        _set_feedback(("✓ " if ok else "✕ ") + msg, "#4ade80" if ok else "#f87171")
+                        _set_feedback(
+                            ("✓ " if ok else "✕ ") + msg,
+                            GLASS["accent_mint"] if ok else GLASS["accent_coral"],
+                        )
 
                 self._ui_queue.put(("call", _update))
 
             threading.Thread(target=_worker, daemon=True).start()
 
-        tk.Button(
+        GlassPillButton(
             key_row,
+            tk,
             text="⚡ Тест",
             command=_verify_cloud_async,
-            bg="#1e293b",
-            fg="#38bdf8",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="frost_accent",
+            height=34,
+            pad_x=11,
             font=("Segoe UI", 8, "bold"),
-            padx=10,
-            pady=7,
-            cursor="hand2",
-        ).pack(side="left")
+            parent_bg=GLASS["surface"],
+        ).pack(side="right", padx=(5, 0))
+
+        GlassPillButton(
+            key_row,
+            tk,
+            text="📋 Вставить",
+            command=_paste_key_btn,
+            variant="frost",
+            height=34,
+            pad_x=10,
+            font=("Segoe UI", 8, "bold"),
+            parent_bg=GLASS["surface"],
+        ).pack(side="right", padx=(6, 0))
+
+        key_glass = GlassEntry(
+            key_row,
+            tk,
+            textvariable=key_var,
+            height=34,
+            font=("Consolas", 10),
+            parent_bg=GLASS["surface"],
+        )
+        key_glass.pack(side="left", fill="x", expand=True)
+        bind_ru_safe_entry_shortcuts(key_glass.entry, tk)
 
         cur_fast = sanitize_modelseed_model(self.config.fast_model, default=DEFAULT_FAST_MODEL)
         cur_vision = sanitize_modelseed_model(self.config.vision_model, default=DEFAULT_VISION_MODEL)
@@ -1446,8 +1467,8 @@ class SkydiveHUD:
         tk.Label(
             cloud_pane,
             text="Быстрая модель (команды без экрана):",
-            fg="#cbd5e1",
-            bg="#0f172a",
+            fg=GLASS["text_secondary"],
+            bg=GLASS["surface"],
             font=("Segoe UI", 8, "bold"),
         ).pack(anchor="w", pady=(0, 3))
 
@@ -1457,15 +1478,15 @@ class SkydiveHUD:
             textvariable=cloud_fast_var,
             values=[format_model_option(m) for m in fast_ids],
             state="readonly",
-            style="Skydive.TCombobox",
+            style="Glass.TCombobox",
             font=("Segoe UI", 9),
-        ).pack(fill="x", ipady=3, pady=(0, 8))
+        ).pack(fill="x", pady=(0, 9))
 
         tk.Label(
             cloud_pane,
             text="Vision-модель (экран · клики и «Объясни экран»):",
-            fg="#cbd5e1",
-            bg="#0f172a",
+            fg=GLASS["text_secondary"],
+            bg=GLASS["surface"],
             font=("Segoe UI", 8, "bold"),
         ).pack(anchor="w", pady=(0, 3))
 
@@ -1475,19 +1496,19 @@ class SkydiveHUD:
             textvariable=cloud_vision_var,
             values=[format_model_option(m) for m in vision_ids],
             state="readonly",
-            style="Skydive.TCombobox",
+            style="Glass.TCombobox",
             font=("Segoe UI", 9),
-        ).pack(fill="x", ipady=3, pady=(0, 10))
+        ).pack(fill="x", pady=(0, 12))
 
-        cloud_btns = tk.Frame(cloud_pane, bg="#0f172a")
-        cloud_btns.pack(fill="x", pady=(0, 4))
+        cloud_btns = tk.Frame(cloud_pane, bg=GLASS["surface"])
+        cloud_btns.pack(fill="x")
 
         def _save_cloud() -> None:
             raw_key = key_var.get().strip()
             if not raw_key:
                 _set_feedback(
                     "Вставьте API-ключ Modelseed (sk-...) или нажмите «Получить ключ».",
-                    "#f59e0b",
+                    GLASS["accent_amber"],
                 )
                 return
             self.config = apply_modelseed_preset_env(
@@ -1498,8 +1519,8 @@ class SkydiveHUD:
                 vision_model=cloud_vision_var.get(),
             )
             _apply_shared_toggles()
-            self._set_status(self._ready_status_text(), "#4ade80")
-            _set_feedback("⏳ Сохранено, проверяю подключение...", "#38bdf8")
+            self._set_status(self._ready_status_text(), GLASS["accent_mint"])
+            _set_feedback("⏳ Сохранено, проверяю подключение...", GLASS["accent_cyan"])
 
             saved_cfg = self.config
 
@@ -1508,14 +1529,14 @@ class SkydiveHUD:
 
                 def _done() -> None:
                     if ok:
-                        self._show_toast(f"✓ {msg}", "#4ade80", auto_hide_ms=7000)
+                        self._show_toast(f"✓ {msg}", GLASS["accent_mint"], auto_hide_ms=7000)
                         if win.winfo_exists():
                             win.destroy()
                     else:
                         if win.winfo_exists():
-                            _set_feedback(f"Сохранено, но ключ не прошёл проверку: {msg}", "#f87171")
+                            _set_feedback(f"Сохранено, но ключ не прошёл проверку: {msg}", GLASS["accent_coral"])
                         else:
-                            self._show_toast(msg, "#f87171", auto_hide_ms=0)
+                            self._show_toast(msg, GLASS["accent_coral"], auto_hide_ms=0)
 
                 self._ui_queue.put(("call", _done))
 
@@ -1529,63 +1550,54 @@ class SkydiveHUD:
                 "#7dd3fc",
             )
 
-        tk.Button(
+        GlassPillButton(
             cloud_btns,
+            tk,
             text="💾 Сохранить и проверить",
             command=_save_cloud,
-            bg="#10b981",
-            fg="#052e16",
-            activebackground="#059669",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="mint",
+            height=34,
+            pad_x=14,
             font=("Segoe UI", 9, "bold"),
-            padx=12,
-            pady=6,
-            cursor="hand2",
+            parent_bg=GLASS["surface"],
         ).pack(side="left", padx=(0, 8))
 
-        tk.Button(
+        GlassPillButton(
             cloud_btns,
+            tk,
             text="🔑 Получить ключ (200+ кр.)",
             command=lambda: webbrowser.open(HUD_SIGNUP_URL),
-            bg="#0284c7",
-            fg="#ffffff",
-            activebackground="#0369a1",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="blue",
+            height=34,
+            pad_x=12,
             font=("Segoe UI", 9, "bold"),
-            padx=11,
-            pady=6,
-            cursor="hand2",
+            parent_bg=GLASS["surface"],
         ).pack(side="left", padx=(0, 6))
 
-        tk.Button(
+        GlassPillButton(
             cloud_btns,
+            tk,
             text="↺ Сброс",
             command=_reset_cloud_defaults,
-            bg="#1e293b",
-            fg="#cbd5e1",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 8),
-            padx=8,
-            pady=6,
-            cursor="hand2",
+            variant="ghost",
+            height=34,
+            pad_x=10,
+            font=("Segoe UI", 8, "bold"),
+            parent_bg=GLASS["surface"],
         ).pack(side="right")
 
         # ==================== PANE 2: LOCAL OLLAMA (AUTO-DISCOVERY) ====================
-        ollama_pane = tk.Frame(body, bg="#0f172a")
+        ollama_pane = tk.Frame(body, bg=GLASS["surface"])
 
         tk.Label(
             ollama_pane,
             text="Адрес локального Ollama (автосканирование ваших моделей на ПК):",
-            fg="#cbd5e1",
-            bg="#0f172a",
+            fg=GLASS["text_secondary"],
+            bg=GLASS["surface"],
             font=("Segoe UI", 8, "bold"),
-        ).pack(anchor="w", pady=(0, 4))
+        ).pack(anchor="w", pady=(0, 5))
 
-        ollama_url_row = tk.Frame(ollama_pane, bg="#0f172a")
+        ollama_url_row = tk.Frame(ollama_pane, bg=GLASS["surface"])
         ollama_url_row.pack(fill="x", pady=(0, 10))
 
         cur_ollama_url = (
@@ -1594,65 +1606,15 @@ class SkydiveHUD:
             or DEFAULT_OLLAMA_BASE_URL
         )
         ollama_url_var = tk.StringVar(value=cur_ollama_url)
-        ollama_url_entry = tk.Entry(
-            ollama_url_row,
-            textvariable=ollama_url_var,
-            bg="#1e293b",
-            fg="#f8fafc",
-            insertbackground="#38bdf8",
-            relief="flat",
-            highlightbackground="#334155",
-            highlightcolor="#22d3ee",
-            highlightthickness=1,
-            font=("Consolas", 10),
-        )
-        ollama_url_entry.pack(side="left", fill="x", expand=True, ipady=6, padx=(0, 6))
-        bind_ru_safe_entry_shortcuts(ollama_url_entry, tk)
 
         cur_local_fast = self.config.fast_model if self.config.preset == "ollama" else "qwen2.5:7b"
         cur_local_vision = self.config.vision_model if self.config.preset == "ollama" else "qwen2.5vl:7b"
         ollama_fast_var = tk.StringVar(value=cur_local_fast)
         ollama_vision_var = tk.StringVar(value=cur_local_vision)
 
-        tk.Label(
-            ollama_pane,
-            text="Локальная Fast-модель (найденные в Ollama модели):",
-            fg="#cbd5e1",
-            bg="#0f172a",
-            font=("Segoe UI", 8, "bold"),
-        ).pack(anchor="w", pady=(0, 3))
-
-        ollama_fast_combo = ttk.Combobox(
-            ollama_pane,
-            textvariable=ollama_fast_var,
-            values=[cur_local_fast, "qwen2.5:7b"],
-            state="normal",
-            style="Skydive.TCombobox",
-            font=("Consolas", 9),
-        )
-        ollama_fast_combo.pack(fill="x", ipady=3, pady=(0, 8))
-
-        tk.Label(
-            ollama_pane,
-            text="Локальная Vision-модель (для скриншотов, например qwen2.5vl / llava):",
-            fg="#cbd5e1",
-            bg="#0f172a",
-            font=("Segoe UI", 8, "bold"),
-        ).pack(anchor="w", pady=(0, 3))
-
-        ollama_vision_combo = ttk.Combobox(
-            ollama_pane,
-            textvariable=ollama_vision_var,
-            values=[cur_local_vision, "qwen2.5vl:7b", "llava:latest"],
-            state="normal",
-            style="Skydive.TCombobox",
-            font=("Consolas", 9),
-        )
-        ollama_vision_combo.pack(fill="x", ipady=3, pady=(0, 10))
-
         def _scan_ollama_async() -> None:
             target_url = ollama_url_var.get().strip() or DEFAULT_OLLAMA_BASE_URL
-            _set_feedback(f"⏳ Сканирую локальные модели Ollama ({target_url})...", "#38bdf8")
+            _set_feedback(f"⏳ Сканирую локальные модели Ollama ({target_url})...", GLASS["accent_cyan"])
 
             def _worker() -> None:
                 reachable, models, status_ru = discover_ollama_models(target_url, timeout=1.8)
@@ -1668,34 +1630,75 @@ class SkydiveHUD:
                             ollama_fast_var.set(rec_fast)
                         if ollama_vision_var.get().strip() not in models:
                             ollama_vision_var.set(rec_vision)
-                        _set_feedback(f"✓ {status_ru}", "#4ade80")
+                        _set_feedback(f"✓ {status_ru}", GLASS["accent_mint"])
                     else:
-                        _set_feedback(
-                            status_ru,
-                            "#fbbf24" if reachable else "#f59e0b",
-                        )
+                        _set_feedback(status_ru, GLASS["accent_amber"])
 
                 self._ui_queue.put(("call", _update))
 
             threading.Thread(target=_worker, daemon=True).start()
 
-        tk.Button(
+        GlassPillButton(
             ollama_url_row,
+            tk,
             text="🔄 Сканировать",
             command=_scan_ollama_async,
-            bg="#1e293b",
-            fg="#38bdf8",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="frost_accent",
+            height=34,
+            pad_x=11,
             font=("Segoe UI", 8, "bold"),
-            padx=10,
-            pady=7,
-            cursor="hand2",
-        ).pack(side="left")
+            parent_bg=GLASS["surface"],
+        ).pack(side="right", padx=(6, 0))
 
-        ollama_btns = tk.Frame(ollama_pane, bg="#0f172a")
-        ollama_btns.pack(fill="x", pady=(0, 4))
+        ollama_url_glass = GlassEntry(
+            ollama_url_row,
+            tk,
+            textvariable=ollama_url_var,
+            height=34,
+            font=("Consolas", 10),
+            parent_bg=GLASS["surface"],
+        )
+        ollama_url_glass.pack(side="left", fill="x", expand=True)
+        bind_ru_safe_entry_shortcuts(ollama_url_glass.entry, tk)
+
+        tk.Label(
+            ollama_pane,
+            text="Локальная Fast-модель (найденные в Ollama модели):",
+            fg=GLASS["text_secondary"],
+            bg=GLASS["surface"],
+            font=("Segoe UI", 8, "bold"),
+        ).pack(anchor="w", pady=(0, 3))
+
+        ollama_fast_combo = ttk.Combobox(
+            ollama_pane,
+            textvariable=ollama_fast_var,
+            values=[cur_local_fast, "qwen2.5:7b"],
+            state="normal",
+            style="Glass.TCombobox",
+            font=("Consolas", 9),
+        )
+        ollama_fast_combo.pack(fill="x", pady=(0, 9))
+
+        tk.Label(
+            ollama_pane,
+            text="Локальная Vision-модель (для скриншотов, например qwen2.5vl / llava):",
+            fg=GLASS["text_secondary"],
+            bg=GLASS["surface"],
+            font=("Segoe UI", 8, "bold"),
+        ).pack(anchor="w", pady=(0, 3))
+
+        ollama_vision_combo = ttk.Combobox(
+            ollama_pane,
+            textvariable=ollama_vision_var,
+            values=[cur_local_vision, "qwen2.5vl:7b", "llava:latest"],
+            state="normal",
+            style="Glass.TCombobox",
+            font=("Consolas", 9),
+        )
+        ollama_vision_combo.pack(fill="x", pady=(0, 12))
+
+        ollama_btns = tk.Frame(ollama_pane, bg=GLASS["surface"])
+        ollama_btns.pack(fill="x")
 
         def _save_ollama() -> None:
             self.config = apply_ollama_preset_env(
@@ -1705,32 +1708,29 @@ class SkydiveHUD:
                 env_path=self.env_path,
             )
             _apply_shared_toggles()
-            self._set_status(self._ready_status_text(), "#4ade80")
+            self._set_status(self._ready_status_text(), GLASS["accent_mint"])
             self._show_toast(
                 f"✓ Включён локальный Ollama: {self.config.fast_model} + {self.config.vision_model}",
-                "#4ade80",
+                GLASS["accent_mint"],
                 auto_hide_ms=7000,
             )
             win.destroy()
 
-        tk.Button(
+        GlassPillButton(
             ollama_btns,
+            tk,
             text="💾 Включить локальный Ollama",
             command=_save_ollama,
-            bg="#10b981",
-            fg="#052e16",
-            activebackground="#059669",
-            activeforeground="#ffffff",
-            bd=0,
+            variant="mint",
+            height=34,
+            pad_x=14,
             font=("Segoe UI", 9, "bold"),
-            padx=12,
-            pady=6,
-            cursor="hand2",
-        ).pack(side="left", padx=(0, 8))
+            parent_bg=GLASS["surface"],
+        ).pack(side="left")
 
         # ==================== SHARED PREFERENCES + STATUS ====================
-        prefs_frame = tk.Frame(win, bg="#0f172a")
-        prefs_frame.pack(fill="x", padx=18, pady=(6, 4))
+        prefs_frame = tk.Frame(win, bg=GLASS["backdrop"])
+        prefs_frame.pack(fill="x", padx=20, pady=(2, 4))
 
         speak_var = tk.BooleanVar(value=self.speak)
         cua_bin = find_cua_driver_binary(self.config.cua_driver_path)
@@ -1756,11 +1756,11 @@ class SkydiveHUD:
             prefs_frame,
             text="Озвучивать ответы голосом (edge-tts)",
             variable=speak_var,
-            bg="#0f172a",
-            fg="#cbd5e1",
-            selectcolor="#1e293b",
-            activebackground="#0f172a",
-            activeforeground="#f8fafc",
+            bg=GLASS["backdrop"],
+            fg=GLASS["text_secondary"],
+            selectcolor=GLASS["well_bg"],
+            activebackground=GLASS["backdrop"],
+            activeforeground=GLASS["text_primary"],
             font=("Segoe UI", 8),
         ).pack(anchor="w")
 
@@ -1773,11 +1773,11 @@ class SkydiveHUD:
             prefs_frame,
             text=cua_label,
             variable=cua_var,
-            bg="#0f172a",
-            fg="#94a3b8",
-            selectcolor="#1e293b",
-            activebackground="#0f172a",
-            activeforeground="#f8fafc",
+            bg=GLASS["backdrop"],
+            fg=GLASS["text_muted"],
+            selectcolor=GLASS["well_bg"],
+            activebackground=GLASS["backdrop"],
+            activeforeground=GLASS["text_primary"],
             font=("Segoe UI", 8),
         ).pack(anchor="w")
 
@@ -1785,37 +1785,34 @@ class SkydiveHUD:
             win,
             text="",
             fg="#7dd3fc",
-            bg="#0f172a",
-            wraplength=530,
+            bg=GLASS["backdrop"],
+            wraplength=540,
             justify="left",
             font=("Segoe UI", 8),
         )
-        feedback_lbl.pack(anchor="w", padx=18, pady=(4, 4))
+        feedback_lbl.pack(anchor="w", padx=20, pady=(4, 4))
         feedback_lbl_ref.append(feedback_lbl)
 
-        footer = tk.Frame(win, bg="#0f172a")
-        footer.pack(fill="x", padx=18, pady=(0, 12))
+        footer = tk.Frame(win, bg=GLASS["backdrop"])
+        footer.pack(fill="x", padx=20, pady=(2, 12))
         tk.Label(
             footer,
             text="Протокол Vision (anthropic/openai) подбирается автоматически",
-            fg="#64748b",
-            bg="#0f172a",
+            fg=GLASS["text_placeholder"],
+            bg=GLASS["backdrop"],
             font=("Segoe UI", 8),
         ).pack(side="left")
 
-        tk.Button(
+        GlassPillButton(
             footer,
+            tk,
             text="Закрыть",
             command=win.destroy,
-            bg="#1e293b",
-            fg="#94a3b8",
-            activebackground="#334155",
-            activeforeground="#ffffff",
-            bd=0,
-            font=("Segoe UI", 8),
-            padx=10,
-            pady=4,
-            cursor="hand2",
+            variant="ghost",
+            height=28,
+            pad_x=12,
+            font=("Segoe UI", 8, "bold"),
+            parent_bg=GLASS["backdrop"],
         ).pack(side="right")
 
         def _try_autofill_clipboard_key(_event: Any = None) -> None:
@@ -1828,7 +1825,7 @@ class SkydiveHUD:
                 key_var.set(detected)
                 _set_feedback(
                     "✓ Ключ Modelseed найден в буфере обмена — нажмите «Сохранить и проверить»!",
-                    "#4ade80",
+                    GLASS["accent_mint"],
                 )
 
         def _switch_tab(tab: str) -> None:
@@ -1836,21 +1833,27 @@ class SkydiveHUD:
             if tab == "modelseed":
                 ollama_pane.pack_forget()
                 cloud_pane.pack(fill="both", expand=True)
-                cloud_tab_btn.configure(bg="#0284c7", fg="#ffffff")
-                ollama_tab_btn.configure(bg="#1e293b", fg="#94a3b8")
                 _set_feedback("", "#7dd3fc")
                 _try_autofill_clipboard_key()
             else:
                 cloud_pane.pack_forget()
                 ollama_pane.pack(fill="both", expand=True)
-                ollama_tab_btn.configure(bg="#0284c7", fg="#ffffff")
-                cloud_tab_btn.configure(bg="#1e293b", fg="#94a3b8")
                 _scan_ollama_async()
 
-        cloud_tab_btn.configure(command=lambda: _switch_tab("modelseed"))
-        ollama_tab_btn.configure(command=lambda: _switch_tab("ollama"))
-        win.bind("<FocusIn>", _try_autofill_clipboard_key)
+        GlassSegmentedControl(
+            segmented_holder,
+            tk,
+            options=[
+                ("modelseed", "☁ Modelseed (облако · без VPN)"),
+                ("ollama", "🦙 Локальный Ollama (на ПК)"),
+            ],
+            initial=active_provider.get(),
+            on_change=_switch_tab,
+            height=38,
+            parent_bg=GLASS["backdrop"],
+        ).pack(fill="x")
 
+        win.bind("<FocusIn>", _try_autofill_clipboard_key)
         _switch_tab(active_provider.get())
 
     def _poll_ui_queue(self) -> None:
@@ -1880,7 +1883,7 @@ class SkydiveHUD:
                 self._open_onboarding_card()
             elif kind == "voice_done":
                 if self._voice_btn is not None:
-                    self._voice_btn.configure(text="🎙 Голос", bg="#0284c7")
+                    self._voice_btn.configure_pill(text="🎙 Голос", variant="blue")
             elif kind == "hide_for_capture":
                 evt: threading.Event = payload
                 try:
@@ -1893,9 +1896,9 @@ class SkydiveHUD:
                 evt.set()
             elif kind == "restore_after_capture":
                 try:
-                    self._root.attributes("-alpha", 0.96)
+                    self._root.attributes("-alpha", 0.95)
                     if self._toast_win is not None and self._toast_win.winfo_exists():
-                        self._toast_win.attributes("-alpha", 1.0)
+                        self._toast_win.attributes("-alpha", 0.95)
                 except Exception:
                     pass
             elif kind == "idle":
@@ -1903,8 +1906,8 @@ class SkydiveHUD:
                 self._recording_voice = False
                 self._sync_action_button(False)
                 if self._voice_btn is not None:
-                    self._voice_btn.configure(text="🎙 Голос", bg="#0284c7")
-                self._set_status(self._ready_status_text(), "#94a3b8")
+                    self._voice_btn.configure_pill(text="🎙 Голос", variant="blue")
+                self._set_status(self._ready_status_text(), GLASS["text_muted"])
         try:
             self._root.after(60, self._poll_ui_queue)
         except Exception:
@@ -1921,9 +1924,9 @@ class SkydiveHUD:
                 allowed, _reason = self.guard.can_capture(win_title)
                 if self._privacy_lbl is not None:
                     if allowed:
-                        self._privacy_lbl.configure(text="🛡 Защита", fg="#4ade80")
+                        self._privacy_lbl.configure(text="● Защита", fg=GLASS["accent_mint"])
                     else:
-                        self._privacy_lbl.configure(text="⛔ Банк защищён", fg="#f87171")
+                        self._privacy_lbl.configure(text="● Банк защищён", fg=GLASS["accent_coral"])
             self._root.after(500, self._poll_privacy_status)
         except Exception:
             pass
@@ -1973,6 +1976,6 @@ class SkydiveHUD:
 
 
 def launch_skydive_hud(config: AgentConfig, *, speak: bool = False) -> int:
-    """Launch the floating Skydive-style Windows HUD."""
+    """Launch the Apple Liquid Glass floating Windows HUD."""
     hud = SkydiveHUD(config, speak=speak)
     return hud.run()

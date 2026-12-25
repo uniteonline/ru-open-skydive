@@ -298,6 +298,16 @@ class TestConfigAndPresets(unittest.TestCase):
             self.assertTrue(ok)
             self.assertIn("2 моделей", msg)
 
+        # Liquid Glass UI toolkit geometry & variant invariants
+        from voice_pc_agent.glass_ui import GLASS, PILL_VARIANTS, rounded_rect_points
+
+        pts = rounded_rect_points(0, 0, 200, 40, 16)
+        self.assertEqual(len(pts), 24)
+        self.assertIn("backdrop", GLASS)
+        self.assertIn("rim_specular", GLASS)
+        for v in ("blue", "mint", "ruby", "amber", "frost", "frost_accent", "ghost", "danger_ghost"):
+            self.assertIn(v, PILL_VARIANTS)
+
     def test_stdlib_dotenv_loader(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             env_file = Path(tmp_dir) / ".env"
