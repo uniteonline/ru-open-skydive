@@ -23,7 +23,16 @@ from pathlib import Path
 from typing import Any
 
 from voice_pc_agent.audio import WhisperSTTClient, record_microphone_vad_wav, speak_russian
-from voice_pc_agent.config import AgentConfig, load_dotenv
+from voice_pc_agent.config import (
+    DEFAULT_FAST_MODEL,
+    DEFAULT_VISION_MODEL,
+    MODELSEED_FAST_MODELS,
+    MODELSEED_VISION_MODELS,
+    AgentConfig,
+    infer_vision_protocol,
+    load_dotenv,
+    sanitize_modelseed_model,
+)
 from voice_pc_agent.cua_backend import find_cua_driver_binary
 from voice_pc_agent.cyrillic_input import show_native_confirm_dialog
 from voice_pc_agent.dpi import enable_windows_dpi_awareness, get_primary_monitor
@@ -88,6 +97,33 @@ def save_env_values(updates: dict[str, str], env_path: str | Path = ".env") -> P
     for key, value in updates.items():
         os.environ[key.strip()] = str(value).strip()
     return path
+
+
+def apply_modelseed_preset_env(
+    raw_key: str,
+    *,
+    env_path: str | Path = ".env",
+    region: str = "ru",
+    fast_model: str | None = None,
+    vision_model: str | None = None,
+) -> AgentConfig:
+    """Persist Modelseed key and validated Fast/Vision models (auto-matching protocol) in `.env`."""
+    resolved_fast = sanitize_modelseed_model(fast_model, default=DEFAULT_FAST_MODEL)
+    resolved_vision = sanitize_modelseed_model(vision_model, default=DEFAULT_VISION_MODEL)
+    resolved_protocol = infer_vision_protocol(resolved_vision)
+    save_env_values(
+        {
+            "AGENT_PRESET": "modelseed",
+            "MODELSEED_REGION": region,
+            "MODELSEED_API_KEY": raw_key.strip(),
+            "FAST_MODEL": resolved_fast,
+            "VISION_MODEL": resolved_vision,
+            "VISION_PROTOCOL": resolved_protocol,
+        },
+        env_path=env_path,
+    )
+    load_dotenv(env_path, override=True)
+    return AgentConfig.from_env(preset="modelseed")
 
 
 class SkydiveHUD:
@@ -225,7 +261,7 @@ class SkydiveHUD:
 
         cfg_btn = tk.Button(
             top,
-            text="⚙ Ключ",
+            text="⚙ Ключ / Модели",
             command=self._open_onboarding_card,
             bg="#1e293b",
             fg="#e2e8f0",
@@ -619,6 +655,7 @@ class SkydiveHUD:
             return
         try:
             import tkinter as tk
+            from tkinter import ttk
         except Exception:
             return
 
@@ -635,12 +672,36 @@ class SkydiveHUD:
         self._onboarding_win = win
 
         hx = self._root.winfo_x()
-        hy = max(30, self._root.winfo_y() - 280)
-        win.geometry(f"520x265+{hx + 60}+{hy}")
+        hy = max(24, self._root.winfo_y() - 405)
+        win.geometry(f"540x390+{hx + 50}+{hy}")
+
+        try:
+            style = ttk.Style(win)
+            if "clam" in style.theme_names():
+                style.theme_use("clam")
+            style.configure(
+                "Skydive.TCombobox",
+                fieldbackground="#1e293b",
+                background="#334155",
+                foreground="#f8fafc",
+                arrowcolor="#38bdf8",
+                bordercolor="#334155",
+                lightcolor="#334155",
+                darkcolor="#1e293b",
+            )
+            style.map(
+                "Skydive.TCombobox",
+                fieldbackground=[("readonly", "#1e293b")],
+                foreground=[("readonly", "#f8fafc")],
+                selectbackground=[("readonly", "#1e293b")],
+                selectforeground=[("readonly", "#f8fafc")],
+            )
+        except Exception:
+            pass
 
         tk.Label(
             win,
-            text="⚡ Быстрая настройка ru-open-skydive v0.3",
+            text="⚡ Настройка Modelseed и моделей · ru-open-skydive v0.4",
             fg="#38bdf8",
             bg="#0f172a",
             font=("Segoe UI", 11, "bold"),
@@ -649,15 +710,24 @@ class SkydiveHUD:
         tk.Label(
             win,
             text=(
-                "Для полного режима (Vision + «Объясни экран» + «Покажи настройку») вставьте API-ключ "
-                "Modelseed (200+ бесплатных тест-кредитов без карты и VPN) или выберите локальный Ollama."
+                "Вставьте API-ключ Modelseed (200+ бесплатных кредитов без карты и VPN) — "
+                "по умолчанию выбрана оптимальная связка deepseek-v4-1-flash + claude-sonnet-5-6, "
+                "при желании модели можно сменить ниже."
             ),
             fg="#cbd5e1",
             bg="#0f172a",
-            wraplength=488,
+            wraplength=508,
             justify="left",
             font=("Segoe UI", 9),
-        ).pack(anchor="w", padx=16, pady=(0, 10))
+        ).pack(anchor="w", padx=16, pady=(0, 8))
+
+        tk.Label(
+            win,
+            text="API-ключ Modelseed (sk-...):",
+            fg="#94a3b8",
+            bg="#0f172a",
+            font=("Segoe UI", 8, "bold"),
+        ).pack(anchor="w", padx=16, pady=(0, 3))
 
         key_var = tk.StringVar(value=self.config.openai_api_key if self.config.openai_api_key != "ollama" else "")
         key_entry = tk.Entry(
@@ -671,6 +741,77 @@ class SkydiveHUD:
         )
         key_entry.pack(fill="x", padx=16, ipady=6, pady=(0, 10))
 
+        cur_fast = sanitize_modelseed_model(self.config.fast_model, default=DEFAULT_FAST_MODEL)
+        cur_vision = sanitize_modelseed_model(self.config.vision_model, default=DEFAULT_VISION_MODEL)
+        fast_options = list(MODELSEED_FAST_MODELS)
+        if cur_fast not in fast_options:
+            fast_options.insert(0, cur_fast)
+        vision_options = list(MODELSEED_VISION_MODELS)
+        if cur_vision not in vision_options:
+            vision_options.insert(0, cur_vision)
+
+        models_frame = tk.Frame(win, bg="#0f172a")
+        models_frame.pack(fill="x", padx=16, pady=(0, 6))
+        models_frame.columnconfigure(0, weight=1)
+        models_frame.columnconfigure(1, weight=1)
+
+        tk.Label(
+            models_frame,
+            text="Быстрая модель (Fast · команды):",
+            fg="#94a3b8",
+            bg="#0f172a",
+            font=("Segoe UI", 8, "bold"),
+        ).grid(row=0, column=0, sticky="w", padx=(0, 8), pady=(0, 3))
+
+        tk.Label(
+            models_frame,
+            text="Vision-модель (экран · клики):",
+            fg="#94a3b8",
+            bg="#0f172a",
+            font=("Segoe UI", 8, "bold"),
+        ).grid(row=0, column=1, sticky="w", padx=(8, 0), pady=(0, 3))
+
+        fast_var = tk.StringVar(value=cur_fast)
+        fast_combo = ttk.Combobox(
+            models_frame,
+            textvariable=fast_var,
+            values=fast_options,
+            state="readonly",
+            style="Skydive.TCombobox",
+            font=("Consolas", 9),
+        )
+        fast_combo.grid(row=1, column=0, sticky="ew", padx=(0, 8), ipady=3)
+
+        vision_var = tk.StringVar(value=cur_vision)
+        vision_combo = ttk.Combobox(
+            models_frame,
+            textvariable=vision_var,
+            values=vision_options,
+            state="readonly",
+            style="Skydive.TCombobox",
+            font=("Consolas", 9),
+        )
+        vision_combo.grid(row=1, column=1, sticky="ew", padx=(8, 0), ipady=3)
+
+        def _format_protocol_hint(v_model: str) -> str:
+            proto = infer_vision_protocol(v_model)
+            endpoint_hint = "/v1/messages · Prompt Caching" if proto == "anthropic" else "/v1/chat/completions"
+            return f"Протокол Vision подбирается автоматически: {proto} ({endpoint_hint})"
+
+        proto_lbl = tk.Label(
+            win,
+            text=_format_protocol_hint(cur_vision),
+            fg="#7dd3fc",
+            bg="#0f172a",
+            font=("Segoe UI", 8),
+        )
+        proto_lbl.pack(anchor="w", padx=16, pady=(2, 10))
+
+        def _on_vision_change(_event: Any = None) -> None:
+            proto_lbl.configure(text=_format_protocol_hint(vision_var.get()))
+
+        vision_combo.bind("<<ComboboxSelected>>", _on_vision_change)
+
         btn_row = tk.Frame(win, bg="#0f172a")
         btn_row.pack(fill="x", padx=16, pady=(0, 8))
 
@@ -679,19 +820,25 @@ class SkydiveHUD:
             if not raw_key:
                 self._show_toast("Вставьте ключ (начинается с sk-...) или нажмите «Получить бесплатный ключ».", "#f59e0b")
                 return
-            save_env_values(
-                {
-                    "AGENT_PRESET": "modelseed",
-                    "MODELSEED_REGION": "ru",
-                    "MODELSEED_API_KEY": raw_key,
-                },
+            self.config = apply_modelseed_preset_env(
+                raw_key,
                 env_path=self.env_path,
+                region="ru",
+                fast_model=fast_var.get(),
+                vision_model=vision_var.get(),
             )
-            load_dotenv(self.env_path, override=True)
-            self.config = AgentConfig.from_env(preset="modelseed")
             self._set_status(f"Modelseed OK · {self.config.fast_model}", "#4ade80")
-            self._show_toast("Ключ сохранён в .env — все режимы (Vision / Guide / Экран) активированы!", "#4ade80")
+            self._show_toast(
+                f"Сохранено: {self.config.fast_model} + {self.config.vision_model} "
+                f"({self.config.vision_protocol}) — все режимы активированы!",
+                "#4ade80",
+            )
             win.destroy()
+
+        def _reset_defaults() -> None:
+            fast_var.set(DEFAULT_FAST_MODEL)
+            vision_var.set(DEFAULT_VISION_MODEL)
+            _on_vision_change()
 
         def _use_ollama() -> None:
             save_env_values(
@@ -711,7 +858,7 @@ class SkydiveHUD:
 
         tk.Button(
             btn_row,
-            text="💾 Сохранить ключ",
+            text="💾 Сохранить",
             command=_save_modelseed,
             bg="#10b981",
             fg="#052e16",
@@ -724,7 +871,7 @@ class SkydiveHUD:
 
         tk.Button(
             btn_row,
-            text="🔑 Получить ключ (200+ кр. бесплатно)",
+            text="🔑 Получить ключ (200+ кр.)",
             command=lambda: webbrowser.open(HUD_SIGNUP_URL),
             bg="#0284c7",
             fg="#ffffff",
@@ -733,7 +880,20 @@ class SkydiveHUD:
             padx=12,
             pady=6,
             cursor="hand2",
-        ).pack(side="left")
+        ).pack(side="left", padx=(0, 8))
+
+        tk.Button(
+            btn_row,
+            text="↺ По умолчанию",
+            command=_reset_defaults,
+            bg="#1e293b",
+            fg="#cbd5e1",
+            bd=0,
+            font=("Segoe UI", 8),
+            padx=8,
+            pady=6,
+            cursor="hand2",
+        ).pack(side="right")
 
         bottom_row = tk.Frame(win, bg="#0f172a")
         bottom_row.pack(fill="x", padx=16, pady=(6, 0))

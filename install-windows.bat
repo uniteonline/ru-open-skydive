@@ -4,7 +4,7 @@ setlocal EnableDelayedExpansion
 title ru-open-skydive — Голосовой ИИ-агент для Windows (Modelseed MIT)
 
 echo ============================================================================
-echo   ru-open-skydive (v0.3.0) — Русскоязычный голосовой ИИ-агент для Windows
+echo   ru-open-skydive (v0.4.0) — Русскоязычный голосовой ИИ-агент для Windows
 echo   OpenAI Skydive MIT-аналог · Плавающий HUD · Подсветка кликов · Защита банков
 echo ============================================================================
 echo.
@@ -90,8 +90,8 @@ if "!HAS_KEY!"=="0" (
     set /p "USER_KEY=Вставьте скопированный ключ sk-... (или ENTER чтобы пропустить): "
   )
   if not "!USER_KEY!"=="" (
-    "!VENV_PY!" -c "from pathlib import Path; p=Path('.env'); k=r'!USER_KEY!'.strip(); lines=p.read_text(encoding='utf-8').splitlines(); out=[]; done=False; [out.append('MODELSEED_API_KEY='+k) if l.strip().startswith('MODELSEED_API_KEY=') else out.append(l) for l in lines]; done=any(l.strip().startswith('MODELSEED_API_KEY=') for l in lines); out.append('MODELSEED_API_KEY='+k) if not done else None; p.write_text('\n'.join(out)+'\n', encoding='utf-8')"
-    echo   [+] Ключ сохранён в .env!
+    "!VENV_PY!" -c "import os; from voice_pc_agent.hud import apply_modelseed_preset_env; apply_modelseed_preset_env(os.environ.get('USER_KEY', ''), env_path='.env', region='ru')"
+    echo   [+] Ключ и модели Modelseed (deepseek-v4-1-flash + claude-sonnet-5-6) сохранены в .env!
   )
 )
 

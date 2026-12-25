@@ -124,6 +124,86 @@ class TestConfigAndPresets(unittest.TestCase):
         with self.assertRaises(ValueError):
             AgentConfig.from_env(env={"VISION_PROTOCOL": "invalid_proto"})
 
+    def test_modelseed_preset_resets_stale_ollama_models_and_deduplicates_v1(self) -> None:
+        cfg_switched = AgentConfig.from_env(
+            preset="modelseed",
+            env={
+                "MODELSEED_API_KEY": "sk-test-ms",
+                "MODELSEED_BASE_URL": "https://ruapi.modelseed.dev/v1/v1",
+                "OLLAMA_BASE_URL": "http://localhost:11434",
+                "FAST_MODEL": "qwen2.5:7b",
+                "VISION_MODEL": "qwen2.5vl:7b",
+                "VISION_PROTOCOL": "openai",
+            },
+        )
+        self.assertEqual(cfg_switched.fast_model, "deepseek-v4-1-flash")
+        self.assertEqual(cfg_switched.vision_model, "claude-sonnet-5-6")
+        self.assertEqual(cfg_switched.vision_protocol, "anthropic")
+        self.assertEqual(
+            cfg_switched.chat_completions_url(),
+            "https://ruapi.modelseed.dev/v1/chat/completions",
+        )
+
+        from voice_pc_agent.hud import apply_modelseed_preset_env, save_env_values
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            env_file = Path(tmp_dir) / ".env"
+            old_env = {k: os.environ.get(k) for k in ("AGENT_PRESET", "MODELSEED_REGION", "MODELSEED_API_KEY", "FAST_MODEL", "VISION_MODEL", "VISION_PROTOCOL", "OLLAMA_BASE_URL")}
+            try:
+                save_env_values(
+                    {
+                        "AGENT_PRESET": "ollama",
+                        "OLLAMA_BASE_URL": "http://localhost:11434",
+                        "FAST_MODEL": "qwen2.5:7b",
+                        "VISION_PROTOCOL": "openai",
+                    },
+                    env_path=env_file,
+                )
+                cfg = apply_modelseed_preset_env("sk-real-key-123", env_path=env_file, region="ru")
+                self.assertEqual(cfg.preset, "modelseed")
+                self.assertEqual(cfg.fast_model, "deepseek-v4-1-flash")
+                self.assertEqual(cfg.vision_model, "claude-sonnet-5-6")
+                self.assertEqual(cfg.vision_protocol, "anthropic")
+                saved_text = env_file.read_text(encoding="utf-8")
+                self.assertIn("FAST_MODEL=deepseek-v4-1-flash", saved_text)
+                self.assertIn("VISION_MODEL=claude-sonnet-5-6", saved_text)
+                self.assertIn("VISION_PROTOCOL=anthropic", saved_text)
+                self.assertNotIn("qwen2.5:7b", saved_text)
+
+                # Selecting curated OpenAI/Gemini vision model auto-switches VISION_PROTOCOL to openai
+                cfg_gpt = apply_modelseed_preset_env(
+                    "sk-real-key-123",
+                    env_path=env_file,
+                    region="ru",
+                    fast_model="gemini-4-hydrogen",
+                    vision_model="gpt-6.3-astra",
+                )
+                self.assertEqual(cfg_gpt.fast_model, "gemini-4-hydrogen")
+                self.assertEqual(cfg_gpt.vision_model, "gpt-6.3-astra")
+                self.assertEqual(cfg_gpt.vision_protocol, "openai")
+                saved_gpt = env_file.read_text(encoding="utf-8")
+                self.assertIn("FAST_MODEL=gemini-4-hydrogen", saved_gpt)
+                self.assertIn("VISION_MODEL=gpt-6.3-astra", saved_gpt)
+                self.assertIn("VISION_PROTOCOL=openai", saved_gpt)
+
+                # Switching back to Claude vision auto-restores anthropic protocol, and blocks Ollama tag leaks
+                cfg_claude = apply_modelseed_preset_env(
+                    "sk-real-key-123",
+                    env_path=env_file,
+                    region="ru",
+                    fast_model="qwen2.5:7b",
+                    vision_model="claude-opus-5-6-kiro",
+                )
+                self.assertEqual(cfg_claude.fast_model, "deepseek-v4-1-flash")
+                self.assertEqual(cfg_claude.vision_model, "claude-opus-5-6-kiro")
+                self.assertEqual(cfg_claude.vision_protocol, "anthropic")
+            finally:
+                for k, v in old_env.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
     def test_stdlib_dotenv_loader(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:
             env_file = Path(tmp_dir) / ".env"

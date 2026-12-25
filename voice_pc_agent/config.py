@@ -23,6 +23,20 @@ DEFAULT_VISION_MODEL = "claude-sonnet-5-6"
 DEFAULT_VISION_PROTOCOL = "anthropic"
 VALID_VISION_PROTOCOLS = frozenset({"anthropic", "openai"})
 
+MODELSEED_FAST_MODELS: tuple[str, ...] = (
+    "deepseek-v4-1-flash",
+    "gemini-4-hydrogen",
+    "gpt-6.3-astra",
+    "gpt-6.2-sol",
+)
+MODELSEED_VISION_MODELS: tuple[str, ...] = (
+    "claude-sonnet-5-6",
+    "claude-opus-5-6-kiro",
+    "gpt-6.3-astra",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+)
+
 
 def load_dotenv(path: str | Path = ".env", *, override: bool = False) -> dict[str, str]:
     """Load simple KEY=VALUE lines from a `.env` file into `os.environ` using stdlib only."""
@@ -75,9 +89,35 @@ def _mask_secret(secret: str) -> str:
     return f"{secret[:4]}...{secret[-4:]}"
 
 
+def _is_ollama_local_model(model: str) -> bool:
+    """Return True for Ollama colon-tagged local model IDs (e.g. `qwen2.5:7b`, `llava:latest`)."""
+    cleaned = model.strip().lower()
+    return ":" in cleaned
+
+
+def sanitize_modelseed_model(model: str | None, *, default: str) -> str:
+    """Fallback to `default` when blank or a local Ollama colon-tagged model ID."""
+    cleaned = (model or "").strip()
+    if not cleaned or _is_ollama_local_model(cleaned):
+        return default
+    return cleaned
+
+
+def infer_vision_protocol(vision_model: str, *, default: str = DEFAULT_VISION_PROTOCOL) -> str:
+    """Infer wire protocol for Modelseed Vision models (`anthropic` for Claude, `openai` for GPT/Gemini)."""
+    cleaned = vision_model.strip().lower()
+    if not cleaned:
+        return default
+    if cleaned.startswith("claude"):
+        return "anthropic"
+    return "openai"
+
+
 def _join_v1(base_url: str, suffix: str) -> str:
     """Safely join a base URL and a `/v1/...` path without duplicating `/v1`."""
     cleaned = base_url.strip().rstrip("/")
+    while cleaned.endswith("/v1/v1"):
+        cleaned = cleaned[:-3]
     suffix_clean = suffix.lstrip("/")
     if cleaned.endswith(f"/{suffix_clean}"):
         return cleaned
@@ -213,11 +253,24 @@ class AgentConfig:
                 anthropic_api_key = env_anthropic_key
                 effective_preset = "custom"
 
-        fast_model = source.get("FAST_MODEL", "").strip() or DEFAULT_FAST_MODEL
-        vision_model = source.get("VISION_MODEL", "").strip() or DEFAULT_VISION_MODEL
-        vision_protocol = (
-            source.get("VISION_PROTOCOL", "").strip().lower() or default_vision_protocol
-        )
+        raw_fast_model = source.get("FAST_MODEL", "").strip()
+        raw_vision_model = source.get("VISION_MODEL", "").strip()
+        raw_vision_protocol = source.get("VISION_PROTOCOL", "").strip().lower()
+
+        if effective_preset in {"modelseed", "modelseed-global"}:
+            # Never leak local Ollama colon-tagged models (such as qwen2.5:7b) into Modelseed requests,
+            # and always keep VISION_PROTOCOL aligned with the selected Modelseed vision model.
+            if raw_vision_protocol and raw_vision_protocol not in VALID_VISION_PROTOCOLS:
+                raise ValueError(
+                    f"Unsupported VISION_PROTOCOL={raw_vision_protocol!r}. Expected 'anthropic' or 'openai'."
+                )
+            fast_model = sanitize_modelseed_model(raw_fast_model, default=DEFAULT_FAST_MODEL)
+            vision_model = sanitize_modelseed_model(raw_vision_model, default=DEFAULT_VISION_MODEL)
+            vision_protocol = infer_vision_protocol(vision_model)
+        else:
+            fast_model = raw_fast_model or DEFAULT_FAST_MODEL
+            vision_model = raw_vision_model or DEFAULT_VISION_MODEL
+            vision_protocol = raw_vision_protocol or default_vision_protocol
         if vision_protocol not in VALID_VISION_PROTOCOLS:
             raise ValueError(
                 f"Unsupported VISION_PROTOCOL={vision_protocol!r}. Expected 'anthropic' or 'openai'."
