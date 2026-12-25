@@ -1,0 +1,28 @@
+===============================================================================
+  ru-open-skydive v0.2.0 — Быстрый запуск на Windows 10/11 (без Git и без VPN)
+===============================================================================
+
+1. Убедитесь, что установлен Python 3.10+ (https://www.python.org/downloads/windows/)
+   При установке отметьте галочку "Add Python to PATH".
+
+2. Получите бесплатный API-ключ Modelseed (200+ тестовых кредитов сразу после входа
+   через Яндекс ID / Google / GitHub — хватит на 200+ команд, без карты и VPN):
+   https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=portable_zip&utm_campaign=ru-open-skydive
+
+   (Также можно использовать локальный Ollama или свой OpenAI/Anthropic ключ.)
+
+3. Дважды кликните на файл:
+   install-windows.bat
+
+   Скрипт сам создаст .venv, установит зависимости экрана/микрофона,
+   сохранит ваш ключ в .env, проверит DPI и PrivacyGuard (защиту Сбера и Госуслуг)
+   и запустит безопасный тест или режим Push-to-Talk (Alt+Space).
+
+Горячие клавиши:
+  Alt+Space — надиктовать команду на русском
+  Esc       — экстренная остановка Vision-агента
+
+Документация и сравнения:
+  https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/
+  https://github.com/uniteonline/ru-open-skydive
+===============================================================================

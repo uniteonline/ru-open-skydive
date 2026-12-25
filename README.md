@@ -1,8 +1,16 @@
 # ru-open-skydive (`voice_pc_agent`) — Локальный ИИ-агент для управления компьютером (Windows, MIT)
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-b4e348.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38bdf8.svg)](pyproject.toml)
+[![Platform: Windows 10/11](https://img.shields.io/badge/Windows-10%2F11%20(Win32%20Unicode%20%2B%20DPI)-0078D6.svg)](#почему-это-работает-на-реальном-русском-windows)
+[![Release v0.2.0](https://img.shields.io/badge/Download-v0.2.0%20Windows%20Portable-22c55e.svg)](https://github.com/uniteonline/ru-open-skydive/releases/latest)
+[![Free API Key](https://img.shields.io/badge/Modelseed-200%2B%20Free%20Credits%20(No%20VPN)-f59e0b.svg)](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_badge&utm_campaign=ru-open-skydive)
+
 > *Независимый открытый MIT-проект, не аффилированный с OpenAI / Independent MIT open-source project, not affiliated with OpenAI.*
 >
-> **🔑 Бесплатный старт за 30 секунд:** [Получить API-ключ Modelseed (200+ тестовых кредитов без карты и VPN — хватит на 200+ команд) →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+> **⏰ С 2 января 2027 OpenAI Skydive снова будет доступен только на ChatGPT Pro ($200/мес) + с VPN.** `ru-open-skydive` — открытый MIT-аналог под Windows на русском (~0,02 ₽ за быструю команду, локальная защита Сбера/Госуслуг, работает с Modelseed без VPN или локальным Ollama).
+>
+> **🔑 Бесплатный старт за 30 секунд:** [Получить API-ключ Modelseed (200+ тестовых кредитов без карты и VPN — хватит на 200+ команд) →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [📦 Скачать Windows Portable ZIP (без Git, запуск через `install-windows.bat`) →](https://github.com/uniteonline/ru-open-skydive/releases/latest)
 >
 > **Modelseed Developer Ecosystem:** [Полный разбор и сравнение аналогов OpenAI Skydive →](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Агрегатор API без VPN →](https://modelseed.dev/docs/ai-api-gateway/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [DeepSeek 4.1 API (СБП) →](https://modelseed.dev/models/deepseek/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Прайс-лист →](https://modelseed.dev/pricing/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
 
