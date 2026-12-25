@@ -220,6 +220,11 @@ def run_check(config: AgentConfig, *, json_output: bool = False) -> int:
         print("Предупреждения :")
         for warn in report["warnings"]:
             print(f"  - {warn}")
+    if not config.openai_api_key:
+        print(
+            "Быстрый ключ   : Бесплатный старт (200+ тестовых кредитов без карты и VPN) -> "
+            "https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=cli&utm_medium=terminal&utm_campaign=ru-open-skydive"
+        )
     return 0
 
 

@@ -2,7 +2,13 @@
 
 > *Независимый открытый MIT-проект, не аффилированный с OpenAI / Independent MIT open-source project, not affiliated with OpenAI.*
 >
-> **Modelseed Developer Ecosystem:** [ИИ-агент для управления компьютером и аналог OpenAI Skydive →](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/) · [Агрегатор API нейросетей без VPN →](https://modelseed.dev/docs/ai-api-gateway/) · [DeepSeek 4.1 API (пополнить по СБП) →](https://modelseed.dev/models/deepseek/) · [Claude Opus 5.6 и Claude Code в России →](https://modelseed.dev/claude-opus-5-6/) · [Прайс-лист →](https://modelseed.dev/pricing/)
+> **🔑 Бесплатный старт за 30 секунд:** [Получить API-ключ Modelseed (200+ тестовых кредитов без карты и VPN — хватит на 200+ команд) →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+>
+> **Modelseed Developer Ecosystem:** [Полный разбор и сравнение аналогов OpenAI Skydive →](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Агрегатор API без VPN →](https://modelseed.dev/docs/ai-api-gateway/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [DeepSeek 4.1 API (СБП) →](https://modelseed.dev/models/deepseek/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Прайс-лист →](https://modelseed.dev/pricing/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+
+<p align="center">
+  <img src="assets/demo-ru-skydive.gif" alt="ru-open-skydive — демонстрация голосового управления Windows на русском и защиты окон банков PrivacyGuard" width="880" />
+</p>
 
 **`ru-open-skydive`** — открытый **локальный ИИ-агент и голосовой помощник ИИ для управления компьютером на русском языке** под **Windows 10/11** (open-source аналог **OpenAI Skydive** под лицензией MIT). Подходит для **создания ИИ-агента** на базе **DeepSeek 4.1 API** (`deepseek-v4-1-flash`), **Claude API** (`claude-sonnet-5-6`), **GPT-6.2**, **Gemini 4** или локальной **Ollama**: понимает команды на естественном русском языке, ~80% бытовых задач выполняет мгновенно без скриншотов, а для сложных окон переключается в визуальный Computer-Use цикл с защитой окон банков и Госуслуг.
 
@@ -78,9 +84,16 @@ flowchart TD
 
 ---
 
-## Быстрый старт
+## Быстрый старт за 60 секунд
 
-### 1. Клонируйте репозиторий и проверьте среду (без `pip install`!)
+### Вариант 0 (Windows — в 1 клик, без ручной настройки `.env`)
+
+1. Скачайте архив репо или `install-windows.bat` со страницы [Releases](https://github.com/uniteonline/ru-open-skydive/releases/latest).
+2. Получите бесплатный ключ (**200+ тестовых кредитов сразу после входа через GitHub / Google / Яндекс, без карты и VPN**):
+   👉 **[Получить бесплатный API-ключ Modelseed →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)**
+3. Запустите **`install-windows.bat`** — скрипт сам создаст `.venv`, установит зависимости, сохранит ваш `MODELSEED_API_KEY` в `.env`, прогонит `--check` и запустит Push-to-Talk (`Alt+Space`).
+
+### 1. Или вручную через терминал (проверка среды без `pip install`)
 
 ```bash
 git clone https://github.com/uniteonline/ru-open-skydive.git
@@ -99,8 +112,10 @@ python -m voice_pc_agent --once "Открой калькулятор" --dry-run
 
 ### 2. Настройте API-ключ
 
+> 🚀 **Нет ключа?** [Получите бесплатный `MODELSEED_API_KEY` за 15 секунд](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) — после входа через GitHub / Яндекс / Google начисляются **200–300 бесплатных тестовых кредитов** (хватит на 200+ бытовых голосовых команд, без карты и без VPN).
+
 **Вариант A — Modelseed AI API Gateway (из РФ без VPN, единый ключ для DeepSeek + Claude + GPT + Gemini; голос распознаётся локально через бесплатный `faster-whisper` и не покидает ваш ПК):**
-Откройте `.env` и укажите ваш `MODELSEED_API_KEY` ([документация шлюза →](https://modelseed.dev/docs/ai-api-gateway/)):
+Откройте `.env` и укажите ваш `MODELSEED_API_KEY` ([получить ключ →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [документация шлюза →](https://modelseed.dev/docs/ai-api-gateway/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)):
 
 ```env
 AGENT_PRESET=modelseed
@@ -184,12 +199,13 @@ ru-open-skydive/
 
 ## Полезные ресурсы Modelseed
 
-- [Аналоги OpenAI Skydive на русском: голосовой и экранный агент для ПК (Блог)](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/)
-- [Modelseed AI API Gateway — подключение из РФ без VPN](https://modelseed.dev/docs/ai-api-gateway/)
-- [Модели DeepSeek для быстрого JSON-роутинга](https://modelseed.dev/models/deepseek/)
-- [Работа с Claude и Prompt Caching](https://modelseed.dev/docs/claude-code/)
-- [Прозрачный прайс-лист моделей](https://modelseed.dev/pricing/)
-- [Другие открытые MIT-проекты Modelseed для Telegram и WhatsApp](https://modelseed.dev/messengers/)
+- [🔑 Получить бесплатный API-ключ Modelseed для ru-open-skydive (200+ кр., без VPN)](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+- [Аналоги OpenAI Skydive на русском: голосовой и экранный агент для ПК (Блог)](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+- [OpenAI Skydive в России и на Windows: как запустить и лучшие аналоги](https://modelseed.dev/blog/openai-skydive-v-rossii-windows-analogi/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+- [Голосовое управление ПК и 1С с помощью ИИ на Windows за 5 минут](https://modelseed.dev/blog/golosovoe-upravlenie-pk-i-1c-ii-windows/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+- [Modelseed AI API Gateway — подключение из РФ без VPN](https://modelseed.dev/docs/ai-api-gateway/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+- [Модели DeepSeek для быстрого JSON-роутинга](https://modelseed.dev/models/deepseek/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+- [Прозрачный прайс-лист моделей](https://modelseed.dev/pricing/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
 
 ---
 
