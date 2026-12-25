@@ -3,14 +3,14 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-b4e348.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38bdf8.svg)](pyproject.toml)
 [![Platform: Windows 10/11](https://img.shields.io/badge/Windows-10%2F11%20(Win32%20Unicode%20%2B%20DPI)-0078D6.svg)](#почему-это-работает-на-реальном-русском-windows)
-[![Release v0.2.0](https://img.shields.io/badge/Download-v0.2.0%20Windows%20Portable-22c55e.svg)](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.2.0-windows-portable.zip)
+[![Release v0.3.0](https://img.shields.io/badge/Download-v0.3.0%20Windows%20Portable-22c55e.svg)](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.3.0-windows-portable.zip)
 [![Free API Key](https://img.shields.io/badge/Modelseed-200%2B%20Free%20Credits%20(No%20VPN)-f59e0b.svg)](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_badge&utm_campaign=ru-open-skydive)
 
 > *Независимый открытый MIT-проект, не аффилированный с OpenAI / Independent MIT open-source project, not affiliated with OpenAI.*
 >
-> **⏰ С 2 января 2027 OpenAI Skydive снова будет доступен только на ChatGPT Pro ($200/мес) + с VPN.** `ru-open-skydive` — открытый MIT-аналог под Windows на русском (~0,02 ₽ за быструю команду, локальная защита Сбера/Госуслуг, работает с Modelseed без VPN или локальным Ollama).
+> **⏰ С 2 января 2027 OpenAI Skydive снова будет доступен только на ChatGPT Pro ($200/мес) + с VPN.** `ru-open-skydive v0.3.0` — открытый MIT-аналог под Windows на русском с плавающей панелью HUD, подсветкой кликов, режимом «только показать» (Guide), чтением экрана, автопаузой при движении мыши и локальной защитой Сбера/Госуслуг (~0,02 ₽ за быструю команду, работает с Modelseed без VPN или локальным Ollama).
 >
-> **🔑 Бесплатный старт за 30 секунд:** [Получить API-ключ Modelseed (200+ тестовых кредитов без карты и VPN — хватит на 200+ команд) →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [📦 Скачать Windows Portable ZIP (61 КБ, без Git, запуск через `install-windows.bat`) →](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.2.0-windows-portable.zip)
+> **🔑 Бесплатный старт за 30 секунд:** [Получить API-ключ Modelseed (200+ тестовых кредитов без карты и VPN — хватит на 200+ команд) →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [📦 Скачать Windows Portable ZIP v0.3.0 (без Git, запуск через `install-windows.bat` / `start-skydive-hud.bat`) →](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.3.0-windows-portable.zip)
 >
 > **Modelseed Developer Ecosystem:** [Полный разбор и сравнение аналогов OpenAI Skydive →](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Агрегатор API без VPN →](https://modelseed.dev/docs/ai-api-gateway/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [DeepSeek 4.1 API (СБП) →](https://modelseed.dev/models/deepseek/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Прайс-лист →](https://modelseed.dev/pricing/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
 
@@ -21,6 +21,16 @@
 **`ru-open-skydive`** — открытый **локальный ИИ-агент и голосовой помощник ИИ для управления компьютером на русском языке** под **Windows 10/11** (open-source аналог **OpenAI Skydive** под лицензией MIT). Подходит для **создания ИИ-агента** на базе **DeepSeek 4.1 API** (`deepseek-v4-1-flash`), **Claude API** (`claude-sonnet-5-6`), **GPT-6.2**, **Gemini 4** или локальной **Ollama**: понимает команды на естественном русском языке, ~80% бытовых задач выполняет мгновенно без скриншотов, а для сложных окон переключается в визуальный Computer-Use цикл с защитой окон банков и Госуслуг.
 
 **English summary:** `ru-open-skydive` (`voice_pc_agent`) is a zero-dependency-core, MIT-licensed Python 3.10+ voice + screen desktop agent built first for Russian Windows users. It fixes broken Cyrillic typing (`Win32 SendInput KEYEVENTF_UNICODE` + `ЙЦУКЕН`-safe physical VK hotkeys), handles 125%/150%/200% Windows DPI & multi-monitor layouts, protects Russian banking/Gosuslugi/password windows locally before any screenshot is captured, and routes 80% of tasks through ultra-cheap Stage 1 (`deepseek-v4-1-flash`) before escalating to Stage 2 Vision (`claude-sonnet-5-6` with Anthropic Prompt Caching, `gpt-6.2-sol`, or `gemini-4-carbon`). Works with [Modelseed AI API Gateway](https://modelseed.dev/docs/ai-api-gateway/) (`ruapi.modelseed.dev` without VPN) or any custom OpenAI/Anthropic/Ollama endpoint.
+
+---
+
+## Новое в v0.3.0 (Skydive Edition — максимальное сближение с OpenAI Skydive)
+
+1. **Плавающая панель Skydive HUD (`--hud` / `start-skydive-hud.bat` без чёрного окна CMD)** — полупрозрачная капсула внизу экрана поверх всех окон (на встроенном `tkinter`, 0 лишних GUI-зависимостей): кнопка голоса, поле команд, живой индикатор `PrivacyGuard` (зелёный / красный), красная кнопка `■ Стоп`, 4 кнопки быстрого запуска (`🔍 Объясни экран`, `🎯 Покажи настройки`, `🛒 Найди на Ozon`, `🖥 Свернуть всё`) и графическая карточка настройки ключа / Ollama при первом старте.
+2. **Подсветка кликов поверх экрана и режим Guide («только показать, не кликать»)** — `voice_pc_agent/overlay.py` рисует клик-сквозное (`WS_EX_TRANSPARENT`) кольцо прицела перед каждым кликом Vision, а в режиме `--guide` (или «Покажи, где...») обводит нужный элемент янтарной рамкой с подсказкой, **не нажимая** за вас.
+3. **Физический перехват мыши + нативное окно подтверждения + двойной Esc** — если во время работы Vision вы сами сдвинули мышь больше чем на 80 px (`MouseTakeoverDetector`), агент мгновенно ставится на паузу и возвращает управление вам. Опасные действия (`оплатить`, `удалить`, `перевести`) показывают системное окно подтверждения Windows поверх всех окон, а не прячутся в терминале.
+4. **Ускорение Vision в 2–3× (серии действий + JPEG-сжатие + Win32-подсказки + чтение экрана)** — модель может возвращать серию до 4 атомарных шагов за 1 запрос (`click -> type_ru -> enter`), скриншоты сжимаются в ≤1280px JPEG (минус 75–85% трафика), детектор неизменного кадра предотвращает зацикливание, добавлены `right_click`, `drag`, `focus_window`, инъекция координат Win32-контролов и режим `--ask-screen` («Объясни ошибку на экране»).
+5. **Автостоп микрофона при тишине (VAD) и 6-шаговая память сессии** — не нужно ждать фиксированные 5 секунд: запись сама завершается через 1.1 сек после конца фразы, а память сессии позволяет давать уточнения («не туда, нажми ниже», «переключись на 1С»).
 
 ---
 
@@ -96,10 +106,10 @@ flowchart TD
 
 ### Вариант 0 (Windows — в 1 клик, без ручной настройки `.env`)
 
-1. Скачайте готовый **[Windows Portable ZIP (61 КБ, без Git)](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.2.0-windows-portable.zip)** (или архив со страницы [Releases](https://github.com/uniteonline/ru-open-skydive/releases/latest)) и распакуйте в любую папку.
+1. Скачайте готовый **[Windows Portable ZIP v0.3.0 (без Git)](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.3.0-windows-portable.zip)** (или архив со страницы [Releases](https://github.com/uniteonline/ru-open-skydive/releases/latest)) и распакуйте в любую папку.
 2. Получите бесплатный ключ (**200+ тестовых кредитов сразу после входа через GitHub / Google / Яндекс, без карты и VPN**):
    👉 **[Получить бесплатный API-ключ Modelseed →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)**
-3. Запустите **`install-windows.bat`** — скрипт сам создаст `.venv`, установит зависимости, сохранит ваш `MODELSEED_API_KEY` в `.env`, прогонит `--check` и запустит Push-to-Talk (`Alt+Space`).
+3. Запустите **`install-windows.bat`** (а для повторных запусков без консоли — **`start-skydive-hud.bat`**): откроется плавающая панель **Skydive HUD** (`--hud`) с графическим вводом ключа / переключением на Ollama, кнопкой голоса VAD, подсветкой кликов и режимом «Объясни экран».
 
 ### 1. Или вручную через терминал (проверка среды без `pip install`)
 
@@ -108,11 +118,18 @@ git clone https://github.com/uniteonline/ru-open-skydive.git
 cd ru-open-skydive
 cp .env.example .env
 
-# Прогнать все unit-тесты на чистом Python 3.10+ stdlib
+# Прогнать все 26 unit-тестов на чистом Python 3.10+ stdlib
 python -m unittest discover -s tests -v
 
 # Диагностика ОС, DPI, активного окна, PrivacyGuard и маршрутов API
 python -m voice_pc_agent --check --preset modelseed
+
+# Запустить плавающую панель Skydive HUD (голос VAD, текст, подсветка кликов, Guide)
+python -m voice_pc_agent --preset modelseed --hud
+
+# Разобрать ошибку или текст на экране / подсветить элемент без клика
+python -m voice_pc_agent --preset modelseed --ask-screen "Объясни ошибку на экране"
+python -m voice_pc_agent --preset modelseed --guide "Покажи где включить тёмную тему"
 
 # Тест команды без API-ключа в безопасном dry-run режиме
 python -m voice_pc_agent --once "Открой калькулятор" --dry-run

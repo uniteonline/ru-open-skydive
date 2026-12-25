@@ -11,11 +11,19 @@ import sys
 import threading
 from typing import Any
 
-from voice_pc_agent.audio import WhisperSTTClient, record_microphone_wav, speak_russian
+from voice_pc_agent.audio import (
+    WhisperSTTClient,
+    record_microphone_vad_wav,
+    record_microphone_wav,
+    speak_russian,
+)
 from voice_pc_agent.config import AgentConfig, load_dotenv
+from voice_pc_agent.cyrillic_input import show_native_confirm_dialog
 from voice_pc_agent.dpi import enable_windows_dpi_awareness, get_primary_monitor
 from voice_pc_agent.fast_tools import FastToolExecutor, try_local_fast_plan
-from voice_pc_agent.llm_router import LLMRouter
+from voice_pc_agent.hud import launch_skydive_hud
+from voice_pc_agent.llm_router import LLMRouter, SessionMemory
+from voice_pc_agent.overlay import DoubleEscMonitor
 from voice_pc_agent.privacy import PrivacyGuard, get_foreground_window_title
 
 OPTIONAL_PACKAGES: tuple[tuple[str, str], ...] = (
@@ -72,9 +80,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="Распознать аудиофайл (.wav/.ogg/.mp3) через Whisper STT и выполнить команду.",
     )
     parser.add_argument(
+        "--hud",
+        action="store_true",
+        help="Запустить плавающую панель в стиле OpenAI Skydive (голос VAD, текст, подсветка кликов, защита банков).",
+    )
+    parser.add_argument(
+        "--ask-screen",
+        nargs="?",
+        const="Объясни, что сейчас открыто на экране, и если есть ошибка — как её исправить.",
+        default=None,
+        metavar="QUESTION",
+        help="Прочитать текущий экран и ответить на вопрос / разобрать ошибку на русском.",
+    )
+    parser.add_argument(
+        "--guide",
+        metavar="TARGET",
+        default=None,
+        help="Режим Guide («только показать»): подсветить элемент на экране без клика.",
+    )
+    parser.add_argument(
         "--listen",
         action="store_true",
-        help="Запустить режим Push-to-Talk по горячей клавише (Esc — экстренная остановка).",
+        help="Запустить режим Push-to-Talk по горячей клавише (VAD автостоп, Esc — экстренная остановка).",
+    )
+    parser.add_argument(
+        "--no-vad",
+        action="store_true",
+        help="Отключить автостоп по тишине (VAD) и записывать фиксированное время --record-seconds.",
+    )
+    parser.add_argument(
+        "--no-overlay",
+        action="store_true",
+        help="Отключить визуальную подсветку кликов поверх экрана.",
     )
     parser.add_argument(
         "--dry-run",
@@ -132,14 +169,26 @@ def _build_effective_config(args: argparse.Namespace) -> AgentConfig:
         updates["max_vision_steps"] = max(1, args.max_vision_steps)
     if args.hotkey:
         updates["hotkey"] = args.hotkey.strip().lower()
+    if getattr(args, "no_vad", False):
+        updates["vad_enabled"] = False
+    if getattr(args, "no_overlay", False):
+        updates["enable_overlay"] = False
     return dataclasses.replace(cfg, **updates) if updates else cfg
 
 
 def _interactive_confirm(action: dict[str, Any], reason: str) -> bool:
+    detail = json.dumps(action, ensure_ascii=False)
+    # Prefer topmost native Win32 dialog so confirmations are never buried behind browsers/1C!
+    native_res = show_native_confirm_dialog(
+        "ru-open-skydive — Подтверждение безопасности",
+        f"{reason}\n\nДетали действия:\n{detail}\n\nРазрешить выполнение?",
+    )
+    if native_res is not None:
+        return native_res
     if not sys.stdin.isatty():
         return False
     print(f"\n[!] {reason}")
-    print(f"    Детали действия: {json.dumps(action, ensure_ascii=False)}")
+    print(f"    Детали действия: {detail}")
     answer = input("Подтвердить выполнение? [y/N]: ").strip().lower()
     return answer in {"y", "yes", "д", "да"}
 
@@ -235,6 +284,8 @@ def run_once(
     speak: bool = False,
     json_output: bool = False,
     abort_check=None,
+    force_mode: str | None = None,
+    memory: SessionMemory | None = None,
 ) -> int:
     """Execute a single Russian command via Stage 1/2 router (or local dry-run preview without key)."""
     guard = PrivacyGuard(
@@ -244,7 +295,7 @@ def run_once(
     confirm_cb = None if config.dry_run else _interactive_confirm
 
     # Allow zero-key local preview when explicitly running `--dry-run` without API credentials.
-    if config.dry_run and not config.openai_api_key:
+    if config.dry_run and not config.openai_api_key and force_mode is None:
         local_plan = try_local_fast_plan(command)
         if local_plan is not None:
             executor = FastToolExecutor(dry_run=True, privacy_guard=guard)
@@ -278,11 +329,12 @@ def run_once(
             print(f"[dry-run] {msg}")
         return 1
 
-    router = LLMRouter(config, privacy_guard=guard)
+    router = LLMRouter(config, privacy_guard=guard, memory=memory)
     outcome = router.handle_command(
         command,
         confirm_callback=confirm_cb,
         abort_check=abort_check,
+        force_mode=force_mode,
     )
 
     if json_output:
@@ -353,6 +405,8 @@ def run_listen_loop(
     enable_windows_dpi_awareness()
     abort_event = threading.Event()
     busy_lock = threading.Lock()
+    session_memory = SessionMemory(max_turns=config.session_memory_turns)
+    esc_monitor = DoubleEscMonitor(window_seconds=0.65)
     stt = WhisperSTTClient(
         transcriptions_url=config.stt_transcriptions_url(),
         api_key=config.stt_api_key,
@@ -377,23 +431,45 @@ def run_listen_loop(
             return
         try:
             abort_event.clear()
-            print(f"\n[Слушаю {record_seconds:.1f}с...] Говорите команду (Esc — отмена)...")
-            wav_bytes = record_microphone_wav(duration_seconds=record_seconds)
+            if config.vad_enabled:
+                print(
+                    f"\n[Слушаю (VAD автостоп, макс {config.vad_max_seconds:.0f}с)...] "
+                    "Говорите команду (Esc — отмена)..."
+                )
+                wav_bytes = record_microphone_vad_wav(
+                    max_seconds=config.vad_max_seconds,
+                    silence_seconds=config.vad_silence_seconds,
+                    speech_threshold=config.vad_speech_threshold,
+                    abort_check=abort_event.is_set,
+                )
+            else:
+                print(f"\n[Слушаю {record_seconds:.1f}с...] Говорите команду (Esc — отмена)...")
+                wav_bytes = record_microphone_wav(duration_seconds=record_seconds)
             if abort_event.is_set():
                 print("Отменено клавишей Esc.")
                 return
             transcript = stt.transcribe_bytes(wav_bytes, filename="ptt.wav")
             print(f"Команда: {transcript}")
             if transcript:
-                run_once(config, transcript, speak=speak, abort_check=abort_event.is_set)
+                run_once(
+                    config,
+                    transcript,
+                    speak=speak,
+                    abort_check=abort_event.is_set,
+                    memory=session_memory,
+                )
         except Exception as exc:
             print(f"Ошибка цикла --listen: {exc}", file=sys.stderr)
         finally:
             busy_lock.release()
 
     def _on_esc() -> None:
+        is_double = esc_monitor.record_press()
         abort_event.set()
-        print("\n[ESC] Сигнал экстренной остановки Vision-агента отправлен.")
+        if is_double:
+            print("\n[ESC x2] Экстренная остановка всех действий агента.")
+        else:
+            print("\n[ESC] Сигнал остановки агента отправлен.")
 
     hotkey_spec = _to_pynput_hotkey(config.hotkey)
     print(
@@ -416,6 +492,24 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         return run_check(config, json_output=args.json_output)
+    if args.hud:
+        return launch_skydive_hud(config, speak=args.speak)
+    if args.ask_screen is not None:
+        return run_once(
+            config,
+            args.ask_screen,
+            speak=args.speak,
+            json_output=args.json_output,
+            force_mode="ask_screen",
+        )
+    if args.guide is not None:
+        return run_once(
+            config,
+            args.guide,
+            speak=args.speak,
+            json_output=args.json_output,
+            force_mode="guide",
+        )
     if args.once is not None:
         return run_once(config, args.once, speak=args.speak, json_output=args.json_output)
     if args.audio is not None:

@@ -111,6 +111,18 @@ class AgentConfig:
     timeout_seconds: float = 45.0
     extra_blocked_windows: tuple[str, ...] = ()
     extra_risky_keywords: tuple[str, ...] = ()
+    # v0.3.0 Skydive UX settings
+    vad_enabled: bool = True
+    vad_silence_seconds: float = 1.1
+    vad_max_seconds: float = 15.0
+    vad_speech_threshold: float = 450.0
+    mouse_takeover_px: int = 80
+    vision_max_image_dim: int = 1280
+    vision_jpeg_quality: int = 78
+    vision_enable_batching: bool = True
+    enable_overlay: bool = True
+    enable_ui_hints: bool = True
+    session_memory_turns: int = 6
 
     @classmethod
     def from_env(
@@ -232,6 +244,18 @@ class AgentConfig:
         extra_blocked = _parse_csv(source.get("PRIVACY_EXTRA_BLOCKED"))
         extra_risky = _parse_csv(source.get("PRIVACY_EXTRA_RISKY"))
 
+        vad_enabled = _parse_bool(source.get("VAD_ENABLED"), default=True)
+        vad_silence_seconds = max(0.3, float(source.get("VAD_SILENCE_SECONDS", "1.1").strip() or "1.1"))
+        vad_max_seconds = max(2.0, float(source.get("VAD_MAX_SECONDS", "15.0").strip() or "15.0"))
+        vad_speech_threshold = max(50.0, float(source.get("VAD_SPEECH_THRESHOLD", "450").strip() or "450"))
+        mouse_takeover_px = max(0, int(source.get("MOUSE_TAKEOVER_PX", "80").strip() or "80"))
+        vision_max_image_dim = max(320, int(source.get("VISION_MAX_IMAGE_DIM", "1280").strip() or "1280"))
+        vision_jpeg_quality = max(40, min(95, int(source.get("VISION_JPEG_QUALITY", "78").strip() or "78")))
+        vision_enable_batching = _parse_bool(source.get("VISION_ENABLE_BATCHING"), default=True)
+        enable_overlay = _parse_bool(source.get("ENABLE_OVERLAY"), default=True)
+        enable_ui_hints = _parse_bool(source.get("ENABLE_UI_HINTS"), default=True)
+        session_memory_turns = max(0, int(source.get("SESSION_MEMORY_TURNS", "6").strip() or "6"))
+
         return cls(
             preset=effective_preset,
             openai_base_url=openai_base_url,
@@ -254,6 +278,17 @@ class AgentConfig:
             timeout_seconds=timeout_seconds,
             extra_blocked_windows=extra_blocked,
             extra_risky_keywords=extra_risky,
+            vad_enabled=vad_enabled,
+            vad_silence_seconds=vad_silence_seconds,
+            vad_max_seconds=vad_max_seconds,
+            vad_speech_threshold=vad_speech_threshold,
+            mouse_takeover_px=mouse_takeover_px,
+            vision_max_image_dim=vision_max_image_dim,
+            vision_jpeg_quality=vision_jpeg_quality,
+            vision_enable_batching=vision_enable_batching,
+            enable_overlay=enable_overlay,
+            enable_ui_hints=enable_ui_hints,
+            session_memory_turns=session_memory_turns,
         )
 
     def chat_completions_url(self) -> str:
@@ -307,4 +342,10 @@ class AgentConfig:
             "hotkey": self.hotkey,
             "max_vision_steps": self.max_vision_steps,
             "dry_run": self.dry_run,
+            "vad_enabled": self.vad_enabled,
+            "mouse_takeover_px": self.mouse_takeover_px,
+            "vision_enable_batching": self.vision_enable_batching,
+            "enable_overlay": self.enable_overlay,
+            "enable_ui_hints": self.enable_ui_hints,
+            "session_memory_turns": self.session_memory_turns,
         }

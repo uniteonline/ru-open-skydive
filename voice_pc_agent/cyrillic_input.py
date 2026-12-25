@@ -499,3 +499,298 @@ def mouse_scroll(delta: int, dry_run: bool = False) -> dict[str, Any]:
         [_INPUT(type=INPUT_MOUSE, mi=_MOUSEINPUT(mouseData=wheel_data, dwFlags=MOUSEEVENTF_WHEEL))]
     )
     return {"ok": sent == 1, "action": "scroll", "delta": wheel_units, "dry_run": False}
+
+
+class _POINT(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+class _RECT(ctypes.Structure):
+    _fields_ = [
+        ("left", ctypes.c_long),
+        ("top", ctypes.c_long),
+        ("right", ctypes.c_long),
+        ("bottom", ctypes.c_long),
+    ]
+
+
+def get_cursor_pos() -> tuple[int, int] | None:
+    """Return physical `(x, y)` mouse cursor coordinates via Win32 `GetCursorPos` (or `None` on non-Windows)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        pt = _POINT()
+        if ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)):
+            return int(pt.x), int(pt.y)
+    except Exception:
+        pass
+    return None
+
+
+def mouse_drag(
+    x1: int,
+    y1: int,
+    x2: int,
+    y2: int,
+    *,
+    steps: int = 12,
+    duration: float = 0.25,
+    button: str = "left",
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """Smoothly drag the mouse from `(x1, y1)` to `(x2, y2)` via Win32 `ctypes`."""
+    btn = button.strip().lower()
+    if btn not in {"left", "right"}:
+        raise ValueError(f"Unsupported mouse button for drag: {button!r}")
+
+    steps_clamped = max(2, min(60, int(steps)))
+    if dry_run:
+        return {
+            "ok": True,
+            "action": "drag",
+            "x1": int(x1),
+            "y1": int(y1),
+            "x2": int(x2),
+            "y2": int(y2),
+            "button": btn,
+            "steps": steps_clamped,
+            "dry_run": True,
+        }
+
+    if sys.platform != "win32":
+        return {
+            "ok": False,
+            "action": "drag",
+            "x1": int(x1),
+            "y1": int(y1),
+            "x2": int(x2),
+            "y2": int(y2),
+            "button": btn,
+            "dry_run": False,
+            "error": "Win32 mouse_drag доступен только в Windows.",
+        }
+
+    user32 = ctypes.windll.user32
+    down_flag = MOUSEEVENTF_LEFTDOWN if btn == "left" else MOUSEEVENTF_RIGHTDOWN
+    up_flag = MOUSEEVENTF_LEFTUP if btn == "left" else MOUSEEVENTF_RIGHTUP
+
+    user32.SetCursorPos(int(x1), int(y1))
+    _send_win32_inputs([_INPUT(type=INPUT_MOUSE, mi=_MOUSEINPUT(dwFlags=down_flag))])
+    pause = max(0.005, float(duration) / steps_clamped)
+    for i in range(1, steps_clamped + 1):
+        frac = i / steps_clamped
+        cx = round(x1 + (x2 - x1) * frac)
+        cy = round(y1 + (y2 - y1) * frac)
+        user32.SetCursorPos(int(cx), int(cy))
+        time.sleep(pause)
+    _send_win32_inputs([_INPUT(type=INPUT_MOUSE, mi=_MOUSEINPUT(dwFlags=up_flag))])
+
+    return {
+        "ok": True,
+        "action": "drag",
+        "x1": int(x1),
+        "y1": int(y1),
+        "x2": int(x2),
+        "y2": int(y2),
+        "button": btn,
+        "steps": steps_clamped,
+        "dry_run": False,
+    }
+
+
+def list_visible_windows(limit: int = 30) -> list[dict[str, Any]]:
+    """Enumerate visible top-level desktop windows on Windows (returns `[]` on non-Windows)."""
+    if sys.platform != "win32":
+        return []
+    windows: list[dict[str, Any]] = []
+    try:
+        user32 = ctypes.windll.user32
+        enum_proc_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+        def _cb(hwnd: int, _lparam: int) -> bool:
+            if len(windows) >= limit:
+                return False
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            length = int(user32.GetWindowTextLengthW(hwnd))
+            if length <= 0:
+                return True
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            title = buf.value.strip()
+            if not title:
+                return True
+            rect = _RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+            width = max(0, int(rect.right - rect.left))
+            height = max(0, int(rect.bottom - rect.top))
+            if width < 40 or height < 30:
+                return True
+            windows.append(
+                {
+                    "hwnd": int(hwnd),
+                    "title": title,
+                    "left": int(rect.left),
+                    "top": int(rect.top),
+                    "width": width,
+                    "height": height,
+                }
+            )
+            return True
+
+        user32.EnumWindows(enum_proc_type(_cb), 0)
+    except Exception:
+        return []
+    return windows
+
+
+def focus_window_by_title(query: str, *, dry_run: bool = False) -> dict[str, Any]:
+    """Focus the first visible Windows window whose title matches `query` (case/ё-insensitive)."""
+    cleaned = (query or "").strip()
+    if not cleaned:
+        raise ValueError("Window title query must not be empty.")
+    norm_q = cleaned.casefold().replace("ё", "е")
+
+    if dry_run:
+        return {
+            "ok": True,
+            "action": "focus_window",
+            "query": cleaned,
+            "matched_title": cleaned,
+            "dry_run": True,
+        }
+
+    if sys.platform != "win32":
+        return {
+            "ok": False,
+            "action": "focus_window",
+            "query": cleaned,
+            "dry_run": False,
+            "error": "Переключение окна по заголовку доступно только в Windows.",
+        }
+
+    candidates = list_visible_windows(limit=60)
+    matched = None
+    for win in candidates:
+        norm_title = str(win["title"]).casefold().replace("ё", "е")
+        if norm_q in norm_title:
+            matched = win
+            break
+    if matched is None:
+        return {
+            "ok": False,
+            "action": "focus_window",
+            "query": cleaned,
+            "dry_run": False,
+            "error": f"Окно с заголовком «{cleaned}» не найдено среди открытых окон.",
+        }
+
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = ctypes.c_void_p(int(matched["hwnd"]))
+        SW_RESTORE = 9
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW_RESTORE)
+        user32.SetForegroundWindow(hwnd)
+        return {
+            "ok": True,
+            "action": "focus_window",
+            "query": cleaned,
+            "matched_title": matched["title"],
+            "hwnd": matched["hwnd"],
+            "dry_run": False,
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "action": "focus_window",
+            "query": cleaned,
+            "dry_run": False,
+            "error": f"Не удалось активировать окно «{matched['title']}»: {exc}",
+        }
+
+
+def collect_foreground_ui_elements(
+    monitor_left: int = 0,
+    monitor_top: int = 0,
+    monitor_width: int = 1920,
+    monitor_height: int = 1080,
+    *,
+    max_elements: int = 30,
+) -> list[dict[str, Any]]:
+    """Collect labeled child controls of the foreground window with normalized `0..1000` centers.
+
+    Uses Win32 `EnumChildWindows` (zero external dependencies) so Vision prompts receive
+    exact control coordinates for native Windows dialogs, 1C, Office, and system settings.
+    """
+    if sys.platform != "win32" or monitor_width <= 0 or monitor_height <= 0:
+        return []
+    controls: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, int, int]] = set()
+    try:
+        user32 = ctypes.windll.user32
+        fg_hwnd = user32.GetForegroundWindow()
+        if not fg_hwnd:
+            return []
+        enum_proc_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+        def _cb(child_hwnd: int, _lparam: int) -> bool:
+            if len(controls) >= max_elements:
+                return False
+            if not user32.IsWindowVisible(child_hwnd):
+                return True
+            length = int(user32.GetWindowTextLengthW(child_hwnd))
+            if length <= 0 or length > 140:
+                return True
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(child_hwnd, buf, length + 1)
+            text = buf.value.strip()
+            if not text:
+                return True
+            rect = _RECT()
+            if not user32.GetWindowRect(child_hwnd, ctypes.byref(rect)):
+                return True
+            w = int(rect.right - rect.left)
+            h = int(rect.bottom - rect.top)
+            if w < 12 or h < 10:
+                return True
+            cx_px = (rect.left + rect.right) / 2.0
+            cy_px = (rect.top + rect.bottom) / 2.0
+            nx = round(((cx_px - monitor_left) / monitor_width) * 1000.0)
+            ny = round(((cy_px - monitor_top) / monitor_height) * 1000.0)
+            if not (0 <= nx <= 1000 and 0 <= ny <= 1000):
+                return True
+            cls_buf = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(child_hwnd, cls_buf, 64)
+            dedup_key = (text[:40], nx // 10, ny // 10)
+            if dedup_key in seen_keys:
+                return True
+            seen_keys.add(dedup_key)
+            controls.append(
+                {
+                    "text": text[:60],
+                    "class": cls_buf.value[:32],
+                    "x": nx,
+                    "y": ny,
+                }
+            )
+            return True
+
+        user32.EnumChildWindows(fg_hwnd, enum_proc_type(_cb), 0)
+    except Exception:
+        return []
+    return controls
+
+
+def show_native_confirm_dialog(title: str, message: str) -> bool | None:
+    """Display a topmost native Windows Yes/No confirmation box (`None` on non-Windows)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        # MB_YESNO (0x4) | MB_ICONWARNING (0x30) | MB_DEFBUTTON2 (0x100) | MB_TOPMOST (0x40000) | MB_SETFOREGROUND (0x10000)
+        flags = 0x00000004 | 0x00000030 | 0x00000100 | 0x00040000 | 0x00010000
+        IDYES = 6
+        result = int(ctypes.windll.user32.MessageBoxW(None, str(message), str(title), flags))
+        return result == IDYES
+    except Exception:
+        return None

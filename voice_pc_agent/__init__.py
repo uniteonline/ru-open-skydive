@@ -3,10 +3,15 @@
 Independent MIT-licensed open-source project by Modelseed, not affiliated with OpenAI.
 """
 
+from voice_pc_agent.audio import VADRecorderState, compute_pcm16_rms
 from voice_pc_agent.config import AgentConfig, load_dotenv
 from voice_pc_agent.cyrillic_input import (
     RU_LAYOUT_SAFE_VK,
+    collect_foreground_ui_elements,
     encode_utf16_code_units,
+    focus_window_by_title,
+    get_cursor_pos,
+    mouse_drag,
     send_hotkey_combo,
     type_russian_text,
 )
@@ -22,14 +27,22 @@ from voice_pc_agent.fast_tools import (
     ToolResult,
     build_search_url,
 )
-from voice_pc_agent.llm_router import LLMRouter, VisionRunResult
+from voice_pc_agent.hud import SkydiveHUD, launch_skydive_hud, save_env_values
+from voice_pc_agent.llm_router import (
+    LLMRouter,
+    MouseTakeoverDetector,
+    SessionMemory,
+    VisionRunResult,
+    normalize_vision_actions,
+)
+from voice_pc_agent.overlay import DoubleEscMonitor, ScreenAnnotator
 from voice_pc_agent.privacy import (
     DEFAULT_BLOCKED_WINDOWS,
     PrivacyGuard,
     get_foreground_window_title,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "__version__",
@@ -45,6 +58,10 @@ __all__ = [
     "encode_utf16_code_units",
     "type_russian_text",
     "send_hotkey_combo",
+    "mouse_drag",
+    "get_cursor_pos",
+    "focus_window_by_title",
+    "collect_foreground_ui_elements",
     "RU_APP_ALIASES",
     "SEARCH_ENGINES",
     "FastToolExecutor",
@@ -52,4 +69,14 @@ __all__ = [
     "build_search_url",
     "LLMRouter",
     "VisionRunResult",
+    "SessionMemory",
+    "MouseTakeoverDetector",
+    "normalize_vision_actions",
+    "VADRecorderState",
+    "compute_pcm16_rms",
+    "ScreenAnnotator",
+    "DoubleEscMonitor",
+    "SkydiveHUD",
+    "launch_skydive_hud",
+    "save_env_values",
 ]

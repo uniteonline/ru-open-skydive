@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ru-open-skydive"
-version = "0.1.0"
+version = "0.3.0"
 description = "Russian/Windows-first open-source alternative to OpenAI Skydive (independent MIT project, not affiliated with OpenAI): voice + screen computer-use desktop agent with tiered DeepSeek + Claude/GPT/Gemini routing, Win32 Cyrillic input, and Russian banking/Gosuslugi privacy guard."
 readme = "README.md"
 license = { text = "MIT" }

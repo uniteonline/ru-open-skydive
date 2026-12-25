@@ -17,6 +17,7 @@ from typing import Any, Callable
 from urllib.parse import quote_plus, urlparse
 
 from voice_pc_agent.cyrillic_input import (
+    focus_window_by_title,
     send_hotkey_combo,
     set_clipboard_text,
     type_russian_text,
@@ -90,6 +91,21 @@ _APP_COMMANDS: dict[str, dict[str, list[str]]] = {
         "darwin": ["open", "-a", "Discord"],
         "linux": ["discord"],
     },
+    "settings": {
+        "win32": ["cmd", "/c", "start", "", "ms-settings:"],
+        "darwin": ["open", "-a", "System Settings"],
+        "linux": ["gnome-control-center"],
+    },
+    "task_manager": {
+        "win32": ["taskmgr.exe"],
+        "darwin": ["open", "-a", "Activity Monitor"],
+        "linux": ["gnome-system-monitor"],
+    },
+    "paint": {
+        "win32": ["mspaint.exe"],
+        "darwin": ["open", "-a", "Preview"],
+        "linux": ["gimp"],
+    },
 }
 
 # Russian & English spoken app aliases -> canonical app key
@@ -136,6 +152,13 @@ RU_APP_ALIASES: dict[str, str] = {
     "terminal": "terminal",
     "дискорд": "discord",
     "discord": "discord",
+    "настройки": "settings",
+    "параметры": "settings",
+    "settings": "settings",
+    "диспетчер задач": "task_manager",
+    "task manager": "task_manager",
+    "пейнт": "paint",
+    "paint": "paint",
 }
 
 SEARCH_ENGINES: dict[str, str] = {
@@ -296,6 +319,7 @@ class FastToolExecutor:
             "media_control",
             "window_control",
             "clipboard_set",
+            "focus_window",
         }
     )
 
@@ -469,6 +493,25 @@ class FastToolExecutor:
             details=res,
         )
 
+    def _tool_focus_window(self, params: dict[str, Any]) -> ToolResult:
+        title = str(params.get("title") or params.get("window") or params.get("app") or "").strip()
+        res = focus_window_by_title(title, dry_run=self.dry_run)
+        prefix = "[dry-run] " if self.dry_run else ""
+        if res.get("ok"):
+            matched = res.get("matched_title") or title
+            return ToolResult(
+                ok=True,
+                tool="focus_window",
+                message_ru=f"{prefix}Переключился на окно «{matched}».",
+                details=res,
+            )
+        return ToolResult(
+            ok=False,
+            tool="focus_window",
+            message_ru=str(res.get("error") or f"Не удалось найти окно «{title}»."),
+            details=res,
+        )
+
 
 def try_local_fast_plan(command: str) -> dict[str, Any] | None:
     """Lightweight offline Russian command parser used ONLY for `--dry-run` preview without an API key."""
@@ -510,6 +553,21 @@ def try_local_fast_plan(command: str) -> dict[str, Any] | None:
             "args": {"engine": engine, "query": query},
             "reply_ru": f"Ищу «{query}» в {engine}.",
         }
+
+    # Focus window by title: "переключись на 1С" / "покажи окно Excel"
+    focus_match = re.match(
+        r"^(?:переключись\s+на|перейди\s+(?:в|на)|покажи\s+окно|активируй\s+окно)\s+(.+)$",
+        low,
+    )
+    if focus_match:
+        target = focus_match.group(1).strip(" .!?")
+        if target:
+            return {
+                "mode": "fast",
+                "tool": "focus_window",
+                "args": {"title": target},
+                "reply_ru": f"Переключаюсь на окно «{target}».",
+            }
 
     # Open app: "открой калькулятор" / "запусти телеграм"
     open_match = re.match(r"^(?:открой|запусти|включи|open|launch)\s+(.+)$", low)

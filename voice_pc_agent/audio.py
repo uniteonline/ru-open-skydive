@@ -11,8 +11,10 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import math
 import mimetypes
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -21,7 +23,7 @@ import urllib.request
 import uuid
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 def build_multipart_form_data(
@@ -206,6 +208,126 @@ def record_microphone_wav(duration_seconds: float = 5.0, sample_rate: int = 1600
         wav_file.setframerate(sample_rate)
         wav_file.writeframes(pcm_bytes)
     return buffer.getvalue()
+
+
+def compute_pcm16_rms(pcm_bytes: bytes) -> float:
+    """Compute root-mean-square amplitude of signed 16-bit little-endian mono PCM bytes (stdlib only)."""
+    usable = len(pcm_bytes) - (len(pcm_bytes) % 2)
+    if usable <= 0:
+        return 0.0
+    sample_count = usable // 2
+    samples = struct.unpack(f"<{sample_count}h", pcm_bytes[:usable])
+    mean_sq = sum(s * s for s in samples) / sample_count
+    return math.sqrt(mean_sq)
+
+
+class VADRecorderState:
+    """Pure-Python energy-based Voice Activity Detection state machine (stops after post-speech silence)."""
+
+    def __init__(
+        self,
+        *,
+        speech_threshold: float = 450.0,
+        silence_seconds: float = 1.1,
+        max_seconds: float = 15.0,
+        no_speech_timeout: float = 4.5,
+        chunk_seconds: float = 0.1,
+    ) -> None:
+        self.speech_threshold = float(speech_threshold)
+        self.silence_seconds = max(0.2, float(silence_seconds))
+        self.max_seconds = max(1.0, float(max_seconds))
+        self.no_speech_timeout = max(1.0, float(no_speech_timeout))
+        self.chunk_seconds = max(0.02, float(chunk_seconds))
+
+        self.elapsed: float = 0.0
+        self.speech_started: bool = False
+        self.trailing_silence: float = 0.0
+        self.peak_rms: float = 0.0
+        self.stop_reason: str = ""
+
+    def feed_chunk(self, pcm_bytes: bytes) -> bool:
+        """Process one PCM16 chunk and return `True` when recording should stop."""
+        rms = compute_pcm16_rms(pcm_bytes)
+        if rms > self.peak_rms:
+            self.peak_rms = rms
+        self.elapsed += self.chunk_seconds
+
+        if rms >= self.speech_threshold:
+            self.speech_started = True
+            self.trailing_silence = 0.0
+        elif self.speech_started:
+            self.trailing_silence += self.chunk_seconds
+            if self.trailing_silence >= self.silence_seconds:
+                self.stop_reason = "silence_after_speech"
+                return True
+        elif self.elapsed >= self.no_speech_timeout:
+            self.stop_reason = "no_speech_timeout"
+            return True
+
+        if self.elapsed >= self.max_seconds:
+            self.stop_reason = "max_duration"
+            return True
+        return False
+
+
+def encode_pcm16_wav(pcm_bytes: bytes, sample_rate: int = 16000) -> bytes:
+    """Wrap raw 16-bit mono PCM bytes into an in-memory WAV container."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(pcm_bytes)
+    return buffer.getvalue()
+
+
+def record_microphone_vad_wav(
+    *,
+    max_seconds: float = 15.0,
+    silence_seconds: float = 1.1,
+    speech_threshold: float = 450.0,
+    no_speech_timeout: float = 4.5,
+    sample_rate: int = 16000,
+    abort_check: Callable[[], bool] | None = None,
+    on_level: Callable[[float], None] | None = None,
+) -> bytes:
+    """Record mono 16-bit WAV audio with adaptive silence stop (auto-finishes when user stops speaking)."""
+    try:
+        import numpy as np
+        import sounddevice as sd
+    except ImportError as exc:
+        raise RuntimeError(
+            "Для записи с микрофона установите `sounddevice` и `numpy`: "
+            "pip install sounddevice numpy (или pip install -e '.[voice]')."
+        ) from exc
+
+    chunk_seconds = 0.1
+    block_frames = max(160, int(sample_rate * chunk_seconds))
+    vad = VADRecorderState(
+        speech_threshold=speech_threshold,
+        silence_seconds=silence_seconds,
+        max_seconds=max_seconds,
+        no_speech_timeout=no_speech_timeout,
+        chunk_seconds=chunk_seconds,
+    )
+    chunks: list[bytes] = []
+
+    with sd.InputStream(samplerate=sample_rate, channels=1, dtype="int16", blocksize=block_frames) as stream:
+        while True:
+            if abort_check is not None and abort_check():
+                break
+            data, _overflowed = stream.read(block_frames)
+            raw_chunk = np.asarray(data, dtype="int16").tobytes()
+            chunks.append(raw_chunk)
+            if on_level is not None:
+                try:
+                    on_level(compute_pcm16_rms(raw_chunk))
+                except Exception:
+                    pass
+            if vad.feed_chunk(raw_chunk):
+                break
+
+    return encode_pcm16_wav(b"".join(chunks), sample_rate=sample_rate)
 
 
 def speak_russian(

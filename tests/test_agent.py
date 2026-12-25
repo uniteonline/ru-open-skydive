@@ -781,6 +781,328 @@ class TestAudioAndCLI(unittest.TestCase):
         )
         self.assertEqual(cfg_ms_api.stt_backend, "api")
 
+    # ------------------------------------------------------------------
+    # v0.3.0 Skydive Edition tests (VAD, takeover, batching, Guide, Ask, HUD)
+    # ------------------------------------------------------------------
+    def test_v030_vad_pcm16_rms_and_silence_autostop(self) -> None:
+        import struct
+        from voice_pc_agent.audio import VADRecorderState, compute_pcm16_rms
+
+        silent_chunk = struct.pack("<1600h", *([0] * 1600))
+        loud_chunk = struct.pack("<1600h", *([2200] * 1600))
+        self.assertEqual(compute_pcm16_rms(silent_chunk), 0.0)
+        self.assertGreater(compute_pcm16_rms(loud_chunk), 2000.0)
+
+        vad = VADRecorderState(speech_threshold=450.0, silence_seconds=0.3, chunk_seconds=0.1)
+        self.assertFalse(vad.feed_chunk(silent_chunk))
+        self.assertFalse(vad.speech_started)
+        self.assertFalse(vad.feed_chunk(loud_chunk))
+        self.assertTrue(vad.speech_started)
+        self.assertFalse(vad.feed_chunk(silent_chunk))  # 0.1s silence
+        self.assertFalse(vad.feed_chunk(silent_chunk))  # 0.2s silence
+        self.assertTrue(vad.feed_chunk(silent_chunk))   # 0.3s silence -> stop!
+        self.assertEqual(vad.stop_reason, "silence_after_speech")
+
+        vad_timeout = VADRecorderState(speech_threshold=450.0, no_speech_timeout=1.0, chunk_seconds=0.5)
+        self.assertFalse(vad_timeout.feed_chunk(silent_chunk))
+        self.assertTrue(vad_timeout.feed_chunk(silent_chunk))
+        self.assertEqual(vad_timeout.stop_reason, "no_speech_timeout")
+
+    def test_v030_mouse_takeover_pauses_vision_loop(self) -> None:
+        from voice_pc_agent.llm_router import LLMRouter
+
+        cfg = AgentConfig.from_env(
+            preset="modelseed",
+            env={"MODELSEED_API_KEY": "sk-test", "AGENT_DRY_RUN": "true", "MOUSE_TAKEOVER_PX": "80"},
+        )
+        monitor = MonitorGeometry(width=1920, height=1080)
+        cursor_state = {"pos": (100, 100)}
+        calls = {"n": 0}
+
+        def fake_post(_url, _payload, _headers, _timeout):
+            calls["n"] += 1
+            return {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(
+                            {"action": "click", "x": 500, "y": 500, "reason": "Клик по кнопке", "risky": False}
+                        ),
+                    }
+                ]
+            }
+
+        def fake_exec(action, _mon):
+            # Simulate AI moving cursor to (960, 540), then user physically yanking mouse to (1400, 540)
+            cursor_state["pos"] = (1400, 540)
+            return {"ok": True, "action": action["action"]}
+
+        events: list[dict] = []
+        router = LLMRouter(cfg, http_post=fake_post)
+        res = router.run_vision_loop(
+            "Кликни два раза",
+            capture_fn=lambda: ("iVBORw0KGgo=", monitor),
+            active_window_fn=lambda: "Google Chrome",
+            action_executor=fake_exec,
+            cursor_pos_fn=lambda: cursor_state["pos"],
+            on_step_event=events.append,
+            max_steps=4,
+        )
+        self.assertFalse(res.ok)
+        self.assertEqual(res.status, "paused_user_takeover")
+        self.assertEqual(calls["n"], 1)
+        self.assertTrue(any(e.get("type") == "paused_user_takeover" for e in events))
+
+    def test_v030_vision_micro_batching_and_stagnation_nudge(self) -> None:
+        from voice_pc_agent.llm_router import LLMRouter, detect_image_media_type
+
+        self.assertEqual(detect_image_media_type("/9j/4AAQSkZJRg=="), "image/jpeg")
+        self.assertEqual(detect_image_media_type("iVBORw0KGgo="), "image/png")
+
+        cfg = AgentConfig.from_env(
+            preset="modelseed",
+            env={"MODELSEED_API_KEY": "sk-test", "AGENT_DRY_RUN": "true"},
+        )
+        monitor = MonitorGeometry(width=1920, height=1080)
+        seen_prompts: list[str] = []
+        api_calls = {"n": 0}
+
+        def fake_post(_url, payload, _headers, _timeout):
+            api_calls["n"] += 1
+            user_blocks = payload["messages"][0]["content"]
+            text_part = [b["text"] for b in user_blocks if b.get("type") == "text"][0]
+            seen_prompts.append(text_part)
+            # Check JPEG media_type auto-detection
+            self.assertEqual(user_blocks[0]["source"]["media_type"], "image/jpeg")
+            if api_calls["n"] == 1:
+                return {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": json.dumps(
+                                {
+                                    "actions": [
+                                        {"action": "click", "x": 400, "y": 100, "reason": "Клик в поиск", "risky": False},
+                                        {"action": "type_ru", "text": "SSD 2 ТБ", "reason": "Ввод запроса", "risky": False},
+                                        {"action": "hotkey", "combo": "enter", "reason": "Поиск", "risky": False},
+                                    ],
+                                    "reason": "Поиск товара",
+                                }
+                            ),
+                        }
+                    ]
+                }
+            return {
+                "content": [
+                    {"type": "text", "text": json.dumps({"action": "done", "reason": "Готово!", "risky": False})}
+                ]
+            }
+
+        router = LLMRouter(cfg, http_post=fake_post)
+        res = router.run_vision_loop(
+            "Найди SSD 2 ТБ",
+            # Return identical JPEG bytes twice to also test stagnation nudge on step 2
+            capture_fn=lambda: ("/9j/4AAQSkZJRgABAQ==", monitor),
+            active_window_fn=lambda: "Ozon — Google Chrome",
+            ui_elements_fn=lambda _m: [{"class": "Edit", "text": "Поиск", "x": 400, "y": 100}],
+            max_steps=4,
+        )
+        self.assertTrue(res.ok)
+        self.assertEqual(res.status, "done")
+        self.assertEqual(api_calls["n"], 2)
+        # 3 batched actions + 1 done record = 4 total records across only 2 API calls!
+        self.assertEqual(len(res.steps), 4)
+        self.assertIn("Обнаруженные элементы Win32", seen_prompts[0])
+        self.assertIn("Экран НЕ изменился", seen_prompts[1])
+
+    def test_v030_vision_right_click_drag_and_focus_window(self) -> None:
+        from voice_pc_agent.cyrillic_input import mouse_drag
+        from voice_pc_agent.llm_router import LLMRouter
+
+        drag_res = mouse_drag(100, 200, 500, 600, dry_run=True)
+        self.assertTrue(drag_res["ok"])
+        self.assertEqual((drag_res["x2"], drag_res["y2"]), (500, 600))
+
+        cfg = AgentConfig.from_env(
+            preset="modelseed",
+            env={"MODELSEED_API_KEY": "sk-test", "AGENT_DRY_RUN": "true"},
+        )
+        monitor = MonitorGeometry(width=1000, height=1000)
+
+        def fake_post(_url, _payload, _headers, _timeout):
+            return {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(
+                            {
+                                "actions": [
+                                    {"action": "right_click", "x": 300, "y": 400, "reason": "Контекстное меню"},
+                                    {"action": "drag", "x": 100, "y": 100, "x2": 600, "y2": 700, "reason": "Перенос"},
+                                    {"action": "done", "reason": "Выполнено"},
+                                ]
+                            }
+                        ),
+                    }
+                ]
+            }
+
+        router = LLMRouter(cfg, http_post=fake_post)
+        res = router.run_vision_loop(
+            "Перетащи элемент",
+            capture_fn=lambda: ("iVBORw0KGgo=", monitor),
+            active_window_fn=lambda: "Visual Studio Code",
+        )
+        self.assertTrue(res.ok)
+        self.assertEqual(res.steps[0].execution["button"], "right")
+        self.assertEqual((res.steps[1].execution["x2"], res.steps[1].execution["y2"]), (600, 700))
+
+    def test_v030_guide_mode_and_ask_screen_respect_privacy_guard(self) -> None:
+        from voice_pc_agent.llm_router import LLMRouter
+        from voice_pc_agent.overlay import ScreenAnnotator
+
+        cfg = AgentConfig.from_env(
+            preset="modelseed",
+            env={"MODELSEED_API_KEY": "sk-test", "AGENT_DRY_RUN": "true"},
+        )
+        monitor = MonitorGeometry(width=1920, height=1080)
+        annotator = ScreenAnnotator(tk_root=None, enabled=True)
+
+        def fake_post_guide(_url, _payload, _headers, _timeout):
+            return {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(
+                            {
+                                "found": True,
+                                "x": 800,
+                                "y": 200,
+                                "width": 100,
+                                "height": 50,
+                                "label_ru": "Тёмная тема",
+                                "explanation_ru": "Переключатель находится справа вверху.",
+                            }
+                        ),
+                    }
+                ]
+            }
+
+        router_g = LLMRouter(cfg, http_post=fake_post_guide)
+        g_res = router_g.guide_on_screen(
+            "Покажи где тёмная тема",
+            capture_fn=lambda: ("iVBORw0KGgo=", monitor),
+            active_window_fn=lambda: "Параметры Windows",
+            on_step_event=annotator.handle_router_event,
+        )
+        self.assertTrue(g_res["ok"])
+        self.assertEqual(g_res["status"], "guided")
+        self.assertEqual(len(annotator.recorded_events), 1)
+        self.assertEqual(annotator.recorded_events[0].kind, "guide_box")
+        self.assertEqual(annotator.recorded_events[0].label_ru, "Тёмная тема")
+
+        # PrivacyGuard MUST block Guide Mode on Sberbank!
+        g_blocked = router_g.guide_on_screen(
+            "Покажи кнопку перевода",
+            capture_fn=lambda: self.fail("Screenshot must not be captured on banking window!"),
+            active_window_fn=lambda: "СберБанк Онлайн — Google Chrome",
+        )
+        self.assertFalse(g_blocked["ok"])
+        self.assertEqual(g_blocked["status"], "blocked_privacy")
+
+        # Ask-Screen mode returns Russian diagnosis & also blocks Bitwarden!
+        def fake_post_ask(_url, _payload, _headers, _timeout):
+            return {
+                "content": [
+                    {"type": "text", "text": json.dumps({"answer_ru": "На экране ошибка 403: проверьте API-ключ."})}
+                ]
+            }
+
+        router_a = LLMRouter(cfg, http_post=fake_post_ask)
+        a_res = router_a.ask_about_screen(
+            "Что за ошибка?",
+            capture_fn=lambda: ("iVBORw0KGgo=", monitor),
+            active_window_fn=lambda: "Windows Terminal",
+        )
+        self.assertTrue(a_res["ok"])
+        self.assertIn("403", a_res["reply_ru"])
+
+        a_blocked = router_a.ask_about_screen(
+            "Прочитай пароль",
+            capture_fn=lambda: self.fail("Screenshot must not be captured on Bitwarden!"),
+            active_window_fn=lambda: "Bitwarden Vault",
+        )
+        self.assertFalse(a_blocked["ok"])
+        self.assertEqual(a_blocked["status"], "blocked_privacy")
+
+    def test_v030_session_memory_double_esc_and_env_saver(self) -> None:
+        from voice_pc_agent.hud import save_env_values
+        from voice_pc_agent.llm_router import LLMRouter, SessionMemory
+        from voice_pc_agent.overlay import DoubleEscMonitor
+
+        # DoubleEscMonitor timing window
+        mon = DoubleEscMonitor(window_seconds=0.6)
+        self.assertFalse(mon.record_press(now=10.0))
+        self.assertTrue(mon.record_press(now=10.4))
+        self.assertFalse(mon.record_press(now=10.5))  # reset after trigger
+        self.assertFalse(mon.record_press(now=12.0))  # outside window
+
+        # SessionMemory rolling window + Stage 1 prompt injection
+        mem = SessionMemory(max_turns=2)
+        mem.add("Открой калькулятор", "fast", "Открываю калькулятор")
+        mem.add("Найди SSD на Ozon", "fast", "Ищу SSD на Ozon")
+        mem.add("Переключись на Excel", "fast", "Переключился на Excel")
+        self.assertEqual(len(mem.turns), 2)
+        self.assertEqual(mem.turns[0].command, "Найди SSD на Ozon")
+
+        seen_user_msg = []
+        cfg = AgentConfig.from_env(preset="modelseed", env={"MODELSEED_API_KEY": "sk-test", "AGENT_DRY_RUN": "true"})
+
+        def fake_stage1(_url, payload, _headers, _timeout):
+            seen_user_msg.append(payload["messages"][1]["content"])
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "mode": "fast",
+                                    "tool": "focus_window",
+                                    "args": {"title": "Telegram"},
+                                    "reply_ru": "Переключаюсь на Telegram.",
+                                }
+                            )
+                        }
+                    }
+                ]
+            }
+
+        router = LLMRouter(cfg, http_post=fake_stage1, memory=mem)
+        out = router.handle_command("А теперь переключись на Telegram", active_window="Excel")
+        self.assertTrue(out["ok"])
+        self.assertIn("Недавний контекст сессии", seen_user_msg[0])
+        self.assertIn("Переключись на Excel", seen_user_msg[0])
+
+        # HUD save_env_values preserves comments & updates existing key cleanly
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env_file = Path(tmpdir) / ".env"
+            env_file.write_text("# comment\nMODELSEED_API_KEY=old\nFAST_MODEL=deepseek-v4-1-flash\n", encoding="utf-8")
+            save_env_values({"MODELSEED_API_KEY": "sk-new-123", "VAD_ENABLED": "true"}, env_path=env_file)
+            saved = env_file.read_text(encoding="utf-8")
+            self.assertIn("# comment", saved)
+            self.assertIn("MODELSEED_API_KEY=sk-new-123", saved)
+            self.assertIn("FAST_MODEL=deepseek-v4-1-flash", saved)
+            self.assertIn("VAD_ENABLED=true", saved)
+
+        # CLI offline focus_window & --no-vad / --no-overlay flags
+        buf_fw = io.StringIO()
+        with mock.patch.dict(os.environ, {}, clear=True), contextlib.redirect_stdout(buf_fw):
+            rc = cli.main(["--dry-run", "--json", "--no-vad", "--no-overlay", "--once", "Переключись на 1С"])
+        self.assertEqual(rc, 0)
+        fw_data = json.loads(buf_fw.getvalue())
+        self.assertEqual(fw_data["plan"]["tool"], "focus_window")
+        self.assertEqual(fw_data["plan"]["args"]["title"], "1с")
+
 
 if __name__ == "__main__":
     unittest.main()

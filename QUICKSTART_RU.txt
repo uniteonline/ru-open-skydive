@@ -1,26 +1,33 @@
 ===============================================================================
-  ru-open-skydive v0.2.0 — Быстрый запуск на Windows 10/11 (без Git и без VPN)
+  ru-open-skydive v0.3.0 — Быстрый запуск на Windows 10/11 (без Git и без VPN)
 ===============================================================================
+
+Что нового в v0.3.0 (Skydive Edition):
+  • Плавающая панель HUD поверх окон (start-skydive-hud.bat — без чёрного окна CMD)
+  • Подсветка кликов на экране + режим Guide («только показать, не кликать»)
+  • Чтение экрана («Объясни экран / ошибку») + 4 кнопки быстрого запуска
+  • Автопауза при движении мыши пользователем (>80px) и нативное окно подтверждения
+  • Автостоп микрофона при тишине (VAD), серия 2–4 действий за 1 запрос и 6-шаговая память
+
+Запуск за 2 шага:
 
 1. Убедитесь, что установлен Python 3.10+ (https://www.python.org/downloads/windows/)
    При установке отметьте галочку "Add Python to PATH".
 
-2. Получите бесплатный API-ключ Modelseed (200+ тестовых кредитов сразу после входа
-   через Яндекс ID / Google / GitHub — хватит на 200+ команд, без карты и VPN):
-   https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=portable_zip&utm_campaign=ru-open-skydive
-
-   (Также можно использовать локальный Ollama или свой OpenAI/Anthropic ключ.)
-
-3. Дважды кликните на файл:
+2. Первый запуск — дважды кликните на:
    install-windows.bat
 
-   Скрипт сам создаст .venv, установит зависимости экрана/микрофона,
-   сохранит ваш ключ в .env, проверит DPI и PrivacyGuard (защиту Сбера и Госуслуг)
-   и запустит безопасный тест или режим Push-to-Talk (Alt+Space).
+   Скрипт создаст .venv, поставит зависимости и откроет плавающую панель HUD.
+   Внутри панели нажмите «⚙ Ключ» (или кнопку «Получить ключ») — 200+ бесплатных
+   тестовых кредитов Modelseed без карты и VPN, либо переключитесь в 1 клик на Ollama:
+   https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=portable_zip&utm_campaign=ru-open-skydive
+
+3. Повторные запуски без окна консоли:
+   start-skydive-hud.bat
 
 Горячие клавиши:
-  Alt+Space — надиктовать команду на русском
-  Esc       — экстренная остановка Vision-агента
+  Alt+Space — надиктовать команду (автостоп через 1.1с тишины)
+  Esc / Стоп / движение мыши — мгновенно остановить агента
 
 Документация и сравнения:
   https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/

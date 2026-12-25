@@ -4,8 +4,8 @@ setlocal EnableDelayedExpansion
 title ru-open-skydive — Голосовой ИИ-агент для Windows (Modelseed MIT)
 
 echo ============================================================================
-echo   ru-open-skydive (v0.2.0) — Русскоязычный голосовой ИИ-агент для Windows
-echo   OpenAI Skydive MIT-аналог · Win32 Кириллица · Защита Сбера и Госуслуг
+echo   ru-open-skydive (v0.3.0) — Русскоязычный голосовой ИИ-агент для Windows
+echo   OpenAI Skydive MIT-аналог · Плавающий HUD · Подсветка кликов · Защита банков
 echo ============================================================================
 echo.
 
@@ -102,22 +102,30 @@ echo [4/4] Диагностика среды Windows, DPI и PrivacyGuard...
 echo.
 echo ============================================================================
 echo   Выберите действие:
-echo     [1] Безопасный тест без кликов (--dry-run: "Открой Ozon и найди SSD 2 ТБ")
-echo     [2] Запустить голосовой Push-to-Talk (Alt+Space — говорить, Esc — стоп)
-echo     [3] Открыть кабинет Modelseed (ключи и баланс)
+echo     [1] Запустить плавающую панель Skydive HUD (голос VAD, текст, подсветка кликов)
+echo     [2] Безопасный тест без кликов (--dry-run: "Открой Ozon и найди SSD 2 ТБ")
+echo     [3] Консольный Push-to-Talk (Alt+Space — говорить с автостопом, Esc — стоп)
+echo     [4] Открыть кабинет Modelseed (ключи и баланс)
 echo     [0] Выход
 echo ============================================================================
-set /p "CHOICE=Ваш выбор [1/2/3/0]: "
+set /p "CHOICE=Ваш выбор [1/2/3/4/0] (Enter = 1): "
+if "%CHOICE%"=="" set "CHOICE=1"
 
 if "%CHOICE%"=="1" (
+  if exist ".venv\Scripts\pythonw.exe" (
+    start "" ".venv\Scripts\pythonw.exe" -m voice_pc_agent --preset modelseed --hud
+  ) else (
+    "!VENV_PY!" -m voice_pc_agent --preset modelseed --hud
+  )
+) else if "%CHOICE%"=="2" (
   "!VENV_PY!" -m voice_pc_agent --preset modelseed --dry-run --once "Открой Ozon и найди SSD 2 ТБ"
   pause
-) else if "%CHOICE%"=="2" (
+) else if "%CHOICE%"=="3" (
   echo.
-  echo   Нажмите Alt+Space чтобы продиктовать команду. Нажмите Esc для экстренной остановки.
+  echo   Нажмите Alt+Space чтобы продиктовать команду (автостоп по тишине). Esc — экстренная остановка.
   "!VENV_PY!" -m voice_pc_agent --preset modelseed --listen --hotkey alt+space
   pause
-) else if "%CHOICE%"=="3" (
+) else if "%CHOICE%"=="4" (
   start "" "https://console.modelseed.dev/keys?tool=ru-open-skydive&utm_source=github&utm_medium=win_installer&utm_campaign=ru-open-skydive"
 )
 
