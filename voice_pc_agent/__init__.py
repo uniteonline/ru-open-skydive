@@ -5,6 +5,12 @@ Independent MIT-licensed open-source project by Modelseed, not affiliated with O
 
 from voice_pc_agent.audio import VADRecorderState, compute_pcm16_rms
 from voice_pc_agent.config import AgentConfig, load_dotenv
+from voice_pc_agent.cua_backend import (
+    CuaBackgroundBackend,
+    CuaDriverMCPClient,
+    CuaObservation,
+    find_cua_driver_binary,
+)
 from voice_pc_agent.cyrillic_input import (
     RU_LAYOUT_SAFE_VK,
     collect_foreground_ui_elements,
@@ -42,12 +48,16 @@ from voice_pc_agent.privacy import (
     get_foreground_window_title,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "__version__",
     "AgentConfig",
     "load_dotenv",
+    "CuaDriverMCPClient",
+    "CuaBackgroundBackend",
+    "CuaObservation",
+    "find_cua_driver_binary",
     "DEFAULT_BLOCKED_WINDOWS",
     "PrivacyGuard",
     "get_foreground_window_title",

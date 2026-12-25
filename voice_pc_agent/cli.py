@@ -18,6 +18,7 @@ from voice_pc_agent.audio import (
     speak_russian,
 )
 from voice_pc_agent.config import AgentConfig, load_dotenv
+from voice_pc_agent.cua_backend import find_cua_driver_binary, get_cua_driver_version
 from voice_pc_agent.cyrillic_input import show_native_confirm_dialog
 from voice_pc_agent.dpi import enable_windows_dpi_awareness, get_primary_monitor
 from voice_pc_agent.fast_tools import FastToolExecutor, try_local_fast_plan
@@ -114,6 +115,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Отключить визуальную подсветку кликов поверх экрана.",
     )
     parser.add_argument(
+        "--backend",
+        choices=("win32", "cua", "auto"),
+        default=None,
+        help="Движок экранных действий: win32 (по умолчанию), cua (фон без захвата мыши через cua-driver) или auto.",
+    )
+    parser.add_argument(
+        "--cua-target",
+        metavar="APP",
+        default=None,
+        help="Имя или заголовок фонового окна для --backend cua (например Excel, Chrome, Notepad).",
+    )
+    parser.add_argument(
+        "--cua-driver-path",
+        metavar="PATH",
+        default=None,
+        help="Явный путь к бинарнику cua-driver.exe (если не в PATH).",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Безопасный режим без реальных кликов, ввода текста и запуска приложений.",
@@ -173,6 +192,12 @@ def _build_effective_config(args: argparse.Namespace) -> AgentConfig:
         updates["vad_enabled"] = False
     if getattr(args, "no_overlay", False):
         updates["enable_overlay"] = False
+    if getattr(args, "backend", None):
+        updates["backend"] = args.backend
+    if getattr(args, "cua_target", None):
+        updates["cua_target_app"] = args.cua_target.strip()
+    if getattr(args, "cua_driver_path", None):
+        updates["cua_driver_path"] = args.cua_driver_path.strip()
     return dataclasses.replace(cfg, **updates) if updates else cfg
 
 
@@ -208,6 +233,8 @@ def run_check(config: AgentConfig, *, json_output: bool = False) -> int:
         pkg: (importlib.util.find_spec(pkg) is not None)
         for pkg, _ in OPTIONAL_PACKAGES
     }
+    cua_bin = find_cua_driver_binary(config.cua_driver_path)
+    cua_ver = get_cua_driver_version(cua_bin) if cua_bin else None
 
     report = {
         "os": f"{platform.system()} {platform.release()} ({sys.platform})",
@@ -224,6 +251,11 @@ def run_check(config: AgentConfig, *, json_output: bool = False) -> int:
         "privacy_can_capture": can_capture,
         "privacy_status": privacy_msg,
         "blocked_patterns_count": len(guard.blocked_windows),
+        "cua_driver": {
+            "installed": bool(cua_bin),
+            "path": cua_bin or "",
+            "version": cua_ver or "",
+        },
         "config": config.redacted_summary(),
         "warnings": config.validate(),
         "optional_packages": optional_status,
@@ -257,7 +289,10 @@ def run_check(config: AgentConfig, *, json_output: bool = False) -> int:
         f"Stage 2 (Vision): {cfg_sum['vision_model']} [{cfg_sum['vision_protocol']}] -> {vision_url}"
     )
     print(f"STT / TTS      : {cfg_sum['stt_backend']} ({cfg_sum['stt_language']}) / {cfg_sum['tts_backend']} ({cfg_sum['tts_voice']})")
-    print(f"Push-to-Talk   : {cfg_sum['hotkey']} | max_vision_steps={cfg_sum['max_vision_steps']}")
+    print(f"Push-to-Talk   : {cfg_sum['hotkey']} | max_vision_steps={cfg_sum['max_vision_steps']} | backend={cfg_sum['backend']}")
+    print(
+        f"Cua Driver фон : {'OK (' + (cua_ver or cua_bin) + ')' if cua_bin else 'не установлен (опц. фоновый режим: github.com/uniteonline/cua-driver-ru)'}"
+    )
 
     installed = [pkg for pkg, ok in optional_status.items() if ok]
     missing = [pkg for pkg, ok in optional_status.items() if not ok]

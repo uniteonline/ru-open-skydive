@@ -34,6 +34,11 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from voice_pc_agent.config import AgentConfig
+from voice_pc_agent.cua_backend import (
+    CuaBackgroundBackend,
+    CuaDriverMCPClient,
+    find_cua_driver_binary,
+)
 from voice_pc_agent.cyrillic_input import (
     collect_foreground_ui_elements,
     focus_window_by_title,
@@ -851,6 +856,240 @@ class LLMRouter:
             steps=history,
         )
 
+    def run_cua_background_loop(
+        self,
+        goal: str,
+        *,
+        cua_backend: CuaBackgroundBackend | None = None,
+        target_app: str = "",
+        confirm_callback: Callable[[dict[str, Any], str], bool] | None = None,
+        abort_check: Callable[[], bool] | None = None,
+        max_steps: int | None = None,
+        on_step_event: StepEventCallback | None = None,
+        fallback_to_win32: bool = True,
+        capture_fn: Callable[[], tuple[str, MonitorGeometry]] | None = None,
+        active_window_fn: Callable[[], str] | None = None,
+    ) -> VisionRunResult:
+        """Stage 2 (Background Mode): Drive target Windows app cursor-free via `cua-driver mcp`.
+
+        Enforces `PrivacyGuard` before every observation/selection, uses UIA accessibility tree
+        hints from `cua-driver`, and seamlessly falls back to foreground Win32 Vision if
+        `cua-driver` is unavailable or returns `background_unavailable`.
+        """
+        steps_limit = max_steps if max_steps is not None else self.config.max_vision_steps
+        owned_client: CuaDriverMCPClient | None = None
+
+        if cua_backend is None:
+            bin_path = find_cua_driver_binary(self.config.cua_driver_path)
+            if not bin_path:
+                if fallback_to_win32:
+                    if on_step_event:
+                        on_step_event({"type": "cua_fallback", "reason": "cua-driver не установлен — переключение на Win32."})
+                    return self.run_vision_loop(
+                        goal,
+                        capture_fn=capture_fn,
+                        active_window_fn=active_window_fn,
+                        confirm_callback=confirm_callback,
+                        abort_check=abort_check,
+                        max_steps=steps_limit,
+                        on_step_event=on_step_event,
+                    )
+                return VisionRunResult(
+                    ok=False,
+                    status="error",
+                    reply_ru="cua-driver не найден. Установите его через uniteonline/cua-driver-ru или используйте --backend win32.",
+                )
+            owned_client = CuaDriverMCPClient(bin_path, timeout_seconds=self.config.timeout_seconds)
+            cua_backend = CuaBackgroundBackend(owned_client, privacy_guard=self.privacy_guard)
+
+        history: list[VisionStepRecord] = []
+        try:
+            target = (target_app or self.config.cua_target_app or "").strip()
+            if target:
+                ok_sel, sel_msg = cua_backend.select_target_app(target)
+                if not ok_sel:
+                    is_priv = "privacyguard" in sel_msg.lower() or "заблокирован" in sel_msg.lower()
+                    if is_priv:
+                        if on_step_event:
+                            on_step_event({"type": "blocked_privacy", "window": target, "reason": sel_msg})
+                        return VisionRunResult(ok=False, status="blocked_privacy", reply_ru=sel_msg, steps=history)
+                    if fallback_to_win32:
+                        if on_step_event:
+                            on_step_event({"type": "cua_fallback", "reason": sel_msg})
+                        return self.run_vision_loop(
+                            goal,
+                            capture_fn=capture_fn,
+                            active_window_fn=active_window_fn,
+                            confirm_callback=confirm_callback,
+                            abort_check=abort_check,
+                            max_steps=steps_limit,
+                            on_step_event=on_step_event,
+                        )
+                    return VisionRunResult(ok=False, status="error", reply_ru=sel_msg, steps=history)
+
+            last_frame_hash: str | None = None
+            stagnation_count = 0
+
+            for step_num in range(1, steps_limit + 1):
+                if abort_check is not None and abort_check():
+                    return VisionRunResult(
+                        ok=False,
+                        status="aborted_by_user",
+                        reply_ru="Фоновое выполнение Cua Driver прервано пользователем (Esc).",
+                        steps=history,
+                    )
+
+                obs = cua_backend.observe_safe(
+                    max_width=self.config.vision_max_image_dim,
+                    quality=self.config.vision_jpeg_quality,
+                )
+                if not obs.ok:
+                    if "privacyguard" in obs.error.lower() or "заблокирован" in obs.error.lower():
+                        if on_step_event:
+                            on_step_event({"type": "blocked_privacy", "window": obs.window_title, "reason": obs.error})
+                        return VisionRunResult(ok=False, status="blocked_privacy", reply_ru=obs.error, steps=history)
+                    if obs.background_unavailable and fallback_to_win32:
+                        if on_step_event:
+                            on_step_event({"type": "cua_fallback", "reason": obs.error or "background_unavailable"})
+                        return self.run_vision_loop(
+                            goal,
+                            capture_fn=capture_fn,
+                            active_window_fn=active_window_fn,
+                            confirm_callback=confirm_callback,
+                            abort_check=abort_check,
+                            max_steps=max(1, steps_limit - step_num + 1),
+                            on_step_event=on_step_event,
+                        )
+                    return VisionRunResult(
+                        ok=False,
+                        status="error",
+                        reply_ru=obs.error or "Ошибка наблюдения окна в Cua Driver.",
+                        steps=history,
+                    )
+
+                frame_hash = compute_frame_digest(obs.image_b64) if obs.image_b64 else ""
+                screen_unchanged = bool(frame_hash and last_frame_hash is not None and frame_hash == last_frame_hash)
+                stagnation_count = (stagnation_count + 1) if screen_unchanged else 0
+                last_frame_hash = frame_hash or last_frame_hash
+
+                uia_block = (
+                    f"Дерево UIA Cua Driver (фон, без захвата мыши):\n{obs.controls_text}\n"
+                    if obs.controls_text
+                    else ""
+                )
+                raw_decision = self._call_vision_step(
+                    goal=goal,
+                    image_b64=obs.image_b64 or "iVBORw0KGgo=",
+                    active_window=obs.window_title or target or "background",
+                    step_num=step_num,
+                    max_steps=steps_limit,
+                    history=history,
+                    stagnation_count=stagnation_count,
+                    ui_hints_block=uia_block,
+                )
+                actions = normalize_vision_actions(raw_decision, enable_batching=self.config.vision_enable_batching)
+                if not actions:
+                    return VisionRunResult(
+                        ok=False,
+                        status="error",
+                        reply_ru="Vision-модель не вернула действий для фонового режима.",
+                        steps=history,
+                    )
+
+                safe_batch: list[dict[str, Any]] = []
+                for action in actions:
+                    action_type = str(action.get("action", "")).strip().lower()
+                    action["action"] = action_type
+                    if action_type == "done":
+                        if safe_batch and not self.config.dry_run:
+                            cua_backend.execute_batch(obs.view_token, safe_batch)
+                        reason = str(action.get("reason") or "Фоновая задача выполнена (Cua Driver).")
+                        history.append(VisionStepRecord(step=step_num, active_window=obs.window_title, action=action))
+                        if on_step_event:
+                            on_step_event({"type": "done", "step": step_num, "reason": reason, "backend": "cua"})
+                        return VisionRunResult(ok=True, status="done", reply_ru=reason, steps=history)
+
+                    if action_type in {"click", "double_click", "right_click"} and not action.get("element_token"):
+                        px, py = normalized_to_pixel(float(action.get("x", 0)), float(action.get("y", 0)), obs.monitor)
+                        action["pixel_x"] = px
+                        action["pixel_y"] = py
+                    elif action_type == "drag":
+                        px1, py1 = normalized_to_pixel(float(action.get("x", 0)), float(action.get("y", 0)), obs.monitor)
+                        px2, py2 = normalized_to_pixel(float(action.get("x2", 0)), float(action.get("y2", 0)), obs.monitor)
+                        action["pixel_x"], action["pixel_y"] = px1, py1
+                        action["pixel_x2"], action["pixel_y2"] = px2, py2
+
+                    needs_confirm, confirm_reason = self.privacy_guard.needs_confirmation(action)
+                    if needs_confirm:
+                        approved = bool(confirm_callback(action, confirm_reason)) if confirm_callback else False
+                        if not approved:
+                            history.append(
+                                VisionStepRecord(
+                                    step=step_num,
+                                    active_window=obs.window_title,
+                                    action=action,
+                                    execution={"ok": False, "blocked": True, "reason": confirm_reason},
+                                )
+                            )
+                            return VisionRunResult(
+                                ok=False,
+                                status="blocked_confirmation",
+                                reply_ru=confirm_reason,
+                                steps=history,
+                            )
+                    safe_batch.append(action)
+
+                if on_step_event:
+                    on_step_event(
+                        {
+                            "type": "action",
+                            "step": step_num,
+                            "backend": "cua",
+                            "batch_size": len(safe_batch),
+                            "action": dict(safe_batch[0]),
+                            "window": obs.window_title,
+                        }
+                    )
+
+                if self.config.dry_run:
+                    batch_res = {"ok": True, "dry_run": True, "backend": "cua", "actions_sent": len(safe_batch), "fallback_to_win32": False}
+                else:
+                    batch_res = cua_backend.execute_batch(obs.view_token, safe_batch)
+
+                if batch_res.get("fallback_to_win32") and fallback_to_win32:
+                    if on_step_event:
+                        on_step_event({"type": "cua_fallback", "reason": str(batch_res.get("reason") or "background_unavailable")})
+                    return self.run_vision_loop(
+                        goal,
+                        capture_fn=capture_fn,
+                        active_window_fn=active_window_fn,
+                        confirm_callback=confirm_callback,
+                        abort_check=abort_check,
+                        max_steps=max(1, steps_limit - step_num + 1),
+                        on_step_event=on_step_event,
+                    )
+
+                for act in safe_batch:
+                    history.append(
+                        VisionStepRecord(
+                            step=step_num,
+                            active_window=obs.window_title,
+                            action=act,
+                            execution=batch_res,
+                        )
+                    )
+
+            return VisionRunResult(
+                ok=False,
+                status="max_steps_reached",
+                reply_ru=f"Достигнут лимит шагов фонового агента Cua Driver ({steps_limit}).",
+                steps=history,
+            )
+        finally:
+            if owned_client is not None:
+                owned_client.stop_session()
+                owned_client.close()
+
     def handle_command(
         self,
         user_command: str,
@@ -864,6 +1103,7 @@ class LLMRouter:
         on_step_event: StepEventCallback | None = None,
         ui_elements_fn: Callable[[MonitorGeometry], list[dict[str, Any]]] | None = None,
         force_mode: str | None = None,
+        cua_backend: CuaBackgroundBackend | None = None,
     ) -> dict[str, Any]:
         """End-to-end execution: Stage 1 planning -> Fast tool | Guide | Ask Screen | Vision loop."""
         win_title = active_window if active_window is not None else get_foreground_window_title()
@@ -928,19 +1168,36 @@ class LLMRouter:
                 "reply_ru": ask_res["reply_ru"],
             }
 
-        vision_res = self.run_vision_loop(
-            plan["goal"],
-            capture_fn=capture_fn,
-            active_window_fn=active_window_fn,
-            confirm_callback=confirm_callback,
-            abort_check=abort_check,
-            cursor_pos_fn=cursor_pos_fn,
-            on_step_event=on_step_event,
-            ui_elements_fn=ui_elements_fn,
+        use_cua = self.config.backend == "cua" or (
+            self.config.backend == "auto"
+            and (cua_backend is not None or bool(find_cua_driver_binary(self.config.cua_driver_path)))
         )
+        if use_cua:
+            vision_res = self.run_cua_background_loop(
+                plan["goal"],
+                cua_backend=cua_backend,
+                target_app=self.config.cua_target_app,
+                confirm_callback=confirm_callback,
+                abort_check=abort_check,
+                on_step_event=on_step_event,
+                fallback_to_win32=True,
+                capture_fn=capture_fn,
+                active_window_fn=active_window_fn,
+            )
+        else:
+            vision_res = self.run_vision_loop(
+                plan["goal"],
+                capture_fn=capture_fn,
+                active_window_fn=active_window_fn,
+                confirm_callback=confirm_callback,
+                abort_check=abort_check,
+                cursor_pos_fn=cursor_pos_fn,
+                on_step_event=on_step_event,
+                ui_elements_fn=ui_elements_fn,
+            )
         self.memory.add(user_command, "vision", vision_res.reply_ru, active_window=win_title, ok=vision_res.ok)
         return {
-            "mode": "vision",
+            "mode": "vision_cua" if use_cua else "vision",
             "plan": plan,
             "result": vision_res,
             "ok": vision_res.ok,

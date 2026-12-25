@@ -123,6 +123,10 @@ class AgentConfig:
     enable_overlay: bool = True
     enable_ui_hints: bool = True
     session_memory_turns: int = 6
+    # v0.4.0 Cua Driver background cursor-free backend
+    backend: str = "win32"  # win32 | cua | auto
+    cua_driver_path: str = ""
+    cua_target_app: str = ""
 
     @classmethod
     def from_env(
@@ -255,6 +259,11 @@ class AgentConfig:
         enable_overlay = _parse_bool(source.get("ENABLE_OVERLAY"), default=True)
         enable_ui_hints = _parse_bool(source.get("ENABLE_UI_HINTS"), default=True)
         session_memory_turns = max(0, int(source.get("SESSION_MEMORY_TURNS", "6").strip() or "6"))
+        backend = (source.get("AGENT_BACKEND", "win32").strip().lower() or "win32")
+        if backend not in {"win32", "cua", "auto"}:
+            backend = "win32"
+        cua_driver_path = source.get("CUA_DRIVER_PATH", "").strip()
+        cua_target_app = source.get("CUA_TARGET_APP", "").strip()
 
         return cls(
             preset=effective_preset,
@@ -289,6 +298,9 @@ class AgentConfig:
             enable_overlay=enable_overlay,
             enable_ui_hints=enable_ui_hints,
             session_memory_turns=session_memory_turns,
+            backend=backend,
+            cua_driver_path=cua_driver_path,
+            cua_target_app=cua_target_app,
         )
 
     def chat_completions_url(self) -> str:
@@ -348,4 +360,6 @@ class AgentConfig:
             "enable_overlay": self.enable_overlay,
             "enable_ui_hints": self.enable_ui_hints,
             "session_memory_turns": self.session_memory_turns,
+            "backend": self.backend,
+            "cua_target_app": self.cua_target_app,
         }

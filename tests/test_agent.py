@@ -1103,6 +1103,199 @@ class TestAudioAndCLI(unittest.TestCase):
         self.assertEqual(fw_data["plan"]["tool"], "focus_window")
         self.assertEqual(fw_data["plan"]["args"]["title"], "1с")
 
+    # ------------------------------------------------------------------
+    # v0.4.0 Cua Driver background cursor-free MCP backend tests
+    # ------------------------------------------------------------------
+    def test_v040_cua_mcp_handshake_apps_privacy_and_background_loop(self) -> None:
+        from voice_pc_agent.cua_backend import (
+            CuaBackgroundBackend,
+            CuaDriverMCPClient,
+            translate_action_to_cua,
+        )
+        from voice_pc_agent.llm_router import LLMRouter
+
+        # Verify action translator (element_token, coords, type_ru, hotkey, drag)
+        self.assertEqual(
+            translate_action_to_cua({"action": "click", "element_token": "s1:14"}),
+            {"action": "click", "element_token": "s1:14", "delivery_mode": "background"},
+        )
+        self.assertEqual(
+            translate_action_to_cua({"action": "type_ru", "text": "Привет"}),
+            {"action": "type_text", "text": "Привет", "delivery_mode": "background"},
+        )
+
+        rpc_calls: list[tuple[str, dict]] = []
+
+        def fake_transport(req: dict) -> dict:
+            method = req.get("method", "")
+            params = req.get("params") or {}
+            rpc_calls.append((method, params))
+            if method == "initialize":
+                return {"jsonrpc": "2.0", "id": req["id"], "result": {"protocolVersion": "2026-07-28", "serverInfo": {"name": "cua-driver"}}}
+            if method == "notifications/initialized":
+                return {}
+            if method == "tools/call":
+                tool = params.get("name")
+                args = params.get("arguments") or {}
+                if tool == "apps" and not args:
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": req["id"],
+                        "result": {
+                            "structuredContent": {
+                                "apps": [
+                                    {"pid": 101, "name": "Excel", "title": "Отчёт_Q4.xlsx — Microsoft Excel"},
+                                    {"pid": 202, "name": "Chrome", "title": "СберБанк Онлайн — Google Chrome"},
+                                ]
+                            }
+                        },
+                    }
+                if tool == "apps" and "select" in args:
+                    return {"jsonrpc": "2.0", "id": req["id"], "result": {"content": [{"type": "text", "text": "selected"}]}}
+                if tool == "computer" and "actions" not in args:
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": req["id"],
+                        "result": {
+                            "structuredContent": {
+                                "view": "v42",
+                                "window_title": "Отчёт_Q4.xlsx — Microsoft Excel",
+                                "bounds": {"left": 0, "top": 0, "width": 1920, "height": 1080},
+                                "elements": [{"token": "v42:7", "role": "Button", "name": "Автосумма"}],
+                            },
+                            "content": [{"type": "image", "mimeType": "image/jpeg", "data": "/9j/4AAQSkZJRg=="}],
+                        },
+                    }
+                if tool == "computer" and "actions" in args:
+                    return {"jsonrpc": "2.0", "id": req["id"], "result": {"content": [{"type": "text", "text": "ok"}]}}
+            return {"jsonrpc": "2.0", "id": req.get("id", 0), "result": {}}
+
+        client = CuaDriverMCPClient(transport=fake_transport)
+        backend = CuaBackgroundBackend(client)
+
+        # PrivacyGuard tags Sberbank as blocked and refuses to select it!
+        apps = backend.list_apps_with_privacy()
+        self.assertEqual(len(apps), 2)
+        self.assertTrue(apps[0]["allowed"])
+        self.assertFalse(apps[1]["allowed"])
+        ok_bank, msg_bank = backend.select_target_app("СберБанк")
+        self.assertFalse(ok_bank)
+        self.assertIn("PrivacyGuard", msg_bank)
+        # Ensure `select` was NEVER sent for PID 202!
+        self.assertFalse(any(m == "tools/call" and p.get("arguments", {}).get("select") == 202 for m, p in rpc_calls))
+
+        # Now run a full background CUA loop on Excel (non-dry-run with mocked RPC)!
+        cfg = AgentConfig.from_env(
+            preset="modelseed",
+            env={"MODELSEED_API_KEY": "sk-test", "AGENT_BACKEND": "cua", "CUA_TARGET_APP": "Excel"},
+        )
+        vision_step = {"n": 0}
+
+        def fake_llm(_url, payload, _headers, _timeout):
+            vision_step["n"] += 1
+            if vision_step["n"] == 1:
+                text_part = [b["text"] for b in payload["messages"][0]["content"] if b.get("type") == "text"][0]
+                self.assertIn("Дерево UIA Cua Driver", text_part)
+                self.assertIn("Автосумма", text_part)
+                return {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": json.dumps(
+                                {
+                                    "actions": [
+                                        {"action": "click", "element_token": "v42:7", "reason": "Нажать Автосумму"},
+                                        {"action": "hotkey", "combo": "enter", "reason": "Подтвердить"},
+                                    ]
+                                }
+                            ),
+                        }
+                    ]
+                }
+            return {"content": [{"type": "text", "text": json.dumps({"action": "done", "reason": "Сумма посчитана в фоне!"})}]}
+
+        router = LLMRouter(cfg, http_post=fake_llm)
+        res = router.run_cua_background_loop(
+            "Посчитай сумму в Excel в фоне",
+            cua_backend=backend,
+            target_app="Excel",
+            max_steps=4,
+        )
+        self.assertTrue(res.ok)
+        self.assertEqual(res.status, "done")
+        self.assertIn("фоне", res.reply_ru)
+        # Confirm actions were delivered to `computer` tool with view token `v42`
+        exec_calls = [p for m, p in rpc_calls if m == "tools/call" and p.get("name") == "computer" and "actions" in (p.get("arguments") or {})]
+        self.assertEqual(len(exec_calls), 1)
+        self.assertEqual(exec_calls[0]["arguments"]["view"], "v42")
+        self.assertEqual(exec_calls[0]["arguments"]["actions"][0]["delivery_mode"], "background")
+
+    def test_v040_cua_background_unavailable_falls_back_to_win32(self) -> None:
+        from voice_pc_agent.cua_backend import CuaBackgroundBackend, CuaDriverMCPClient
+        from voice_pc_agent.llm_router import LLMRouter
+
+        def bg_unavail_transport(req: dict) -> dict:
+            m = req.get("method", "")
+            if m == "initialize":
+                return {"jsonrpc": "2.0", "id": req["id"], "result": {"protocolVersion": "2026-07-28"}}
+            if m == "notifications/initialized":
+                return {}
+            if m == "tools/call":
+                args = (req.get("params") or {}).get("arguments") or {}
+                if "actions" not in args:
+                    return {
+                        "jsonrpc": "2.0",
+                        "id": req["id"],
+                        "result": {
+                            "structuredContent": {"view": "v9", "window_title": "1С:Предприятие"},
+                            "content": [{"type": "image", "mimeType": "image/jpeg", "data": "/9j/4AAQ=="}],
+                        },
+                    }
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req["id"],
+                    "result": {
+                        "isError": True,
+                        "content": [{"type": "text", "text": "{\"error\":\"background_unavailable\"}"}],
+                    },
+                }
+            return {"jsonrpc": "2.0", "id": req.get("id", 0), "result": {}}
+
+        cfg = AgentConfig.from_env(preset="modelseed", env={"MODELSEED_API_KEY": "sk-test", "AGENT_BACKEND": "cua"})
+        calls = {"n": 0}
+
+        def fake_llm(_url, _payload, _headers, _timeout):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return {"content": [{"type": "text", "text": json.dumps({"action": "type_ru", "text": "Тест 1С"})}]}
+            return {"content": [{"type": "text", "text": json.dumps({"action": "done", "reason": "Завершено через Win32 fallback"})}]}
+
+        events: list[dict] = []
+        client = CuaDriverMCPClient(transport=bg_unavail_transport)
+        backend = CuaBackgroundBackend(client)
+        router = LLMRouter(cfg, http_post=fake_llm)
+        res = router.run_cua_background_loop(
+            "Введи текст в 1С",
+            cua_backend=backend,
+            fallback_to_win32=True,
+            capture_fn=lambda: ("iVBORw0KGgo=", MonitorGeometry(width=1920, height=1080)),
+            active_window_fn=lambda: "1С:Предприятие",
+            on_step_event=events.append,
+        )
+        self.assertTrue(res.ok)
+        self.assertEqual(res.status, "done")
+        self.assertTrue(any(e.get("type") == "cua_fallback" for e in events))
+
+        # Also check CLI --check --json reports `cua_driver` section & `--backend cua` parsing
+        buf = io.StringIO()
+        with mock.patch.dict(os.environ, {"MODELSEED_API_KEY": "sk-test"}, clear=True), contextlib.redirect_stdout(buf):
+            rc = cli.main(["--check", "--json", "--backend", "cua", "--cua-target", "Excel"])
+        self.assertEqual(rc, 0)
+        chk = json.loads(buf.getvalue())
+        self.assertIn("cua_driver", chk)
+        self.assertEqual(chk["config"]["backend"], "cua")
+        self.assertEqual(chk["config"]["cua_target_app"], "Excel")
+
 
 if __name__ == "__main__":
     unittest.main()

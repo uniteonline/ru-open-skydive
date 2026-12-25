@@ -24,6 +24,7 @@ from typing import Any
 
 from voice_pc_agent.audio import WhisperSTTClient, record_microphone_vad_wav, speak_russian
 from voice_pc_agent.config import AgentConfig, load_dotenv
+from voice_pc_agent.cua_backend import find_cua_driver_binary
 from voice_pc_agent.cyrillic_input import show_native_confirm_dialog
 from voice_pc_agent.dpi import enable_windows_dpi_awareness, get_primary_monitor
 from voice_pc_agent.fast_tools import FastToolExecutor, try_local_fast_plan
@@ -115,6 +116,7 @@ class SkydiveHUD:
         self._privacy_lbl: Any = None
         self._status_lbl: Any = None
         self._mode_btn: Any = None
+        self._backend_btn: Any = None
         self._voice_btn: Any = None
         self._stop_btn: Any = None
         self._hotkey_listener: Any = None
@@ -178,7 +180,7 @@ class SkydiveHUD:
 
         brand = tk.Label(
             top,
-            text="  ⚡ ru-open-skydive v0.3",
+            text="  ⚡ ru-open-skydive v0.4",
             fg="#38bdf8",
             bg="#0f172a",
             font=("Segoe UI", 9, "bold"),
@@ -252,6 +254,22 @@ class SkydiveHUD:
             cursor="hand2",
         )
         self._mode_btn.pack(side="right", padx=3, pady=3)
+
+        self._backend_btn = tk.Button(
+            top,
+            text="🖥 Фон (CUA)" if self.config.backend == "cua" else "⚡ Win32",
+            command=self._toggle_backend,
+            bg="#1e293b",
+            fg="#a78bfa" if self.config.backend == "cua" else "#cbd5e1",
+            activebackground="#334155",
+            activeforeground="#ffffff",
+            bd=0,
+            font=("Segoe UI", 8, "bold"),
+            padx=8,
+            pady=1,
+            cursor="hand2",
+        )
+        self._backend_btn.pack(side="right", padx=3, pady=3)
 
         # Row 2: Voice VAD button + Command Input + Run + Stop
         mid = tk.Frame(outer, bg="#0b1120")
@@ -364,6 +382,28 @@ class SkydiveHUD:
         self._selected_mode = order[idx]
         if self._mode_btn is not None:
             self._mode_btn.configure(text=labels[self._selected_mode])
+
+    def _toggle_backend(self) -> None:
+        if self.config.backend == "cua":
+            self.config = dataclasses.replace(self.config, backend="win32")
+            if self._backend_btn is not None:
+                self._backend_btn.configure(text="⚡ Win32", fg="#cbd5e1")
+            self._show_toast("Переключено на передний план (Win32 SendInput + подсветка кликов).", "#38bdf8")
+            return
+        cua_bin = find_cua_driver_binary(self.config.cua_driver_path)
+        self.config = dataclasses.replace(self.config, backend="cua")
+        if self._backend_btn is not None:
+            self._backend_btn.configure(text="🖥 Фон (CUA)", fg="#a78bfa")
+        if cua_bin:
+            self._show_toast(
+                "Включён фоновый режим Cua Driver — агент работает без захвата вашей мыши (с автооткатом на Win32).",
+                "#a78bfa",
+            )
+        else:
+            self._show_toast(
+                "Cua Driver не найден в PATH — для фонового режима без захвата мыши установите uniteonline/cua-driver-ru (пока будет автооткат на Win32).",
+                "#fbbf24",
+            )
 
     def _trigger_text(self) -> None:
         if self._entry is None:
