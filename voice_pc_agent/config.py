@@ -37,6 +37,221 @@ MODELSEED_VISION_MODELS: tuple[str, ...] = (
     "gemini-4-hydrogen",
 )
 
+MODELSEED_MODEL_HINTS_RU: dict[str, str] = {
+    "deepseek-v4-1-flash": "Быстрый и экономный (рек.)",
+    "gemini-4-hydrogen": "Быстрый и недорогой Gemini",
+    "gpt-6.3-astra": "Флагман OpenAI",
+    "gpt-6.2-sol": "Код и сложные команды",
+    "claude-sonnet-5-6": "Лучший для экрана (рек.)",
+    "claude-opus-5-6-kiro": "Макс. точность (Opus)",
+    "gemini-4-neon": "Флагман Gemini",
+}
+
+
+def format_model_option(model_id: str) -> str:
+    """Format a model ID with a concise Russian UX hint for dropdown menus."""
+    cleaned = model_id.strip()
+    hint = MODELSEED_MODEL_HINTS_RU.get(cleaned)
+    return f"{cleaned} — {hint}" if hint else cleaned
+
+
+def parse_model_option(display_value: str) -> str:
+    """Extract the canonical model ID from a dropdown display string."""
+    raw = (display_value or "").strip()
+    if " — " in raw:
+        return raw.split(" — ", 1)[0].strip()
+    return raw
+
+
+def extract_clipboard_modelseed_key(raw: str | None) -> str | None:
+    """Return a clean Modelseed `sk-...` key if clipboard text looks like a real API key."""
+    text = (raw or "").strip()
+    if not text or "\n" in text or "\r" in text or any(ch.isspace() for ch in text):
+        return None
+    if not text.startswith("sk-") or len(text) < 16 or len(text) > 160:
+        return None
+    low = text.lower()
+    if any(marker in low for marker in ("your", "placeholder", "example", "ваш-ключ", "demo-key")):
+        return None
+    return text
+
+
+def format_friendly_error_ru(exc_or_msg: Exception | str) -> str:
+    """Translate raw HTTP/network/dependency exceptions into clear, actionable Russian guidance."""
+    raw = str(exc_or_msg or "").strip()
+    low = raw.lower()
+    if not raw:
+        return "Произошла неизвестная ошибка. Попробуйте повторить команду."
+    if "http 401" in low or "invalid token" in low or "unauthorized" in low:
+        return "API-ключ Modelseed не подошёл или устарел. Нажмите «⚙ Настройки» и проверьте ключ."
+    if "http 402" in low or "insufficient_user_quota" in low or "quota" in low or "balance" in low:
+        return "На балансе Modelseed закончились кредиты. Пополните баланс на console.modelseed.dev/wallet."
+    if "http 429" in low or "rate limit" in low or "too many requests" in low:
+        return "Слишком много запросов подряд — подождите пару секунд и повторите команду."
+    if "http 503" in low or "no available channel" in low:
+        return "Выбранная модель сейчас недоступна. Переключите модель в «⚙ Настройки»."
+    if "http 404" in low:
+        return "Не найден адрес API. Нажмите «⚙ Настройки» → «💾 Сохранить», чтобы обновить подключение."
+    if "faster-whisper" in low or "faster_whisper" in low:
+        return (
+            "Для голосовой кнопки нужен локальный пакет faster-whisper. "
+            "Запустите install-windows.bat ещё раз (или продиктуйте текст в поле через Win+H)."
+        )
+    if "sounddevice" in low or "portaudio" in low or "inputstream" in low:
+        return "Не удалось открыть микрофон. Проверьте микрофон в настройках Windows или введите команду текстом."
+    if "mss" in low and "install" in low:
+        return "Для работы с экраном не хватает пакета mss. Запустите install-windows.bat для автоматической установки."
+    if "timed out" in low or "timeout" in low:
+        return "Сервер не ответил вовремя (таймаут). Проверьте интернет и повторите команду."
+    if "сетевая ошибка" in low or "urlopen error" in low or "getaddrinfo" in low:
+        return "Нет соединения с сервером Modelseed. Проверьте интернет (в РФ VPN не требуется)."
+    return raw
+
+
+def verify_api_key(
+    config: "AgentConfig",
+    *,
+    timeout: float = 8.0,
+) -> tuple[bool, str]:
+    """Verify API key via lightweight 0-credit `GET /v1/models` request."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    if config.preset == "ollama":
+        url = config.models_url()
+        req = urllib.request.Request(url, headers={"User-Agent": "ru-open-skydive/0.4"}, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status == 200:
+                    return True, "Локальный Ollama подключён и отвечает."
+        except Exception as exc:
+            return False, f"Локальный Ollama не отвечает ({config.openai_base_url}): {exc}"
+
+    key = (config.openai_api_key or "").strip()
+    if not key:
+        return False, "Вставьте API-ключ Modelseed (начинается с sk-...)."
+
+    url = config.models_url()
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "User-Agent": "ru-open-skydive/0.4",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            count = 0
+            try:
+                parsed = json.loads(raw)
+                items = parsed.get("data") if isinstance(parsed, dict) else None
+                if isinstance(items, list):
+                    count = len(items)
+            except Exception:
+                pass
+            suffix = f" ({count} моделей)" if count > 0 else ""
+            return True, f"Ключ работает{suffix} · {config.fast_model} + {config.vision_model}"
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+        return False, format_friendly_error_ru(f"HTTP {exc.code}: {body[:200]}")
+    except Exception as exc:
+        return False, format_friendly_error_ru(exc)
+
+
+_OLLAMA_VISION_HINTS: tuple[str, ...] = (
+    "vl",
+    "vision",
+    "llava",
+    "minicpm-v",
+    "moondream",
+    "bakllava",
+    "pixtral",
+    "gemma3",
+    "granite3.2-vision",
+)
+
+
+def is_likely_ollama_vision_model(model_name: str) -> bool:
+    """Heuristic check for multimodal/vision-capable local Ollama models."""
+    low = (model_name or "").strip().lower()
+    return any(hint in low for hint in _OLLAMA_VISION_HINTS)
+
+
+def pick_default_ollama_models(installed: list[str]) -> tuple[str, str]:
+    """Choose sensible `(fast_model, vision_model)` defaults from installed Ollama tags."""
+    cleaned = [m.strip() for m in installed if m and m.strip()]
+    if not cleaned:
+        return "qwen2.5:7b", "qwen2.5vl:7b"
+
+    vision_candidates = [m for m in cleaned if is_likely_ollama_vision_model(m)]
+    text_candidates = [m for m in cleaned if not is_likely_ollama_vision_model(m)]
+
+    fast_pick = text_candidates[0] if text_candidates else cleaned[0]
+    for pref in ("qwen2.5", "qwen3", "deepseek", "llama3", "mistral", "gemma"):
+        matched = next((m for m in text_candidates if pref in m.lower()), None)
+        if matched:
+            fast_pick = matched
+            break
+
+    vision_pick = vision_candidates[0] if vision_candidates else fast_pick
+    return fast_pick, vision_pick
+
+
+def discover_ollama_models(
+    base_url: str = DEFAULT_OLLAMA_BASE_URL,
+    *,
+    timeout: float = 1.5,
+) -> tuple[bool, list[str], str]:
+    """Scan local Ollama `/api/tags` to discover user-installed models (e.g. `qwen2.5:7b`).
+
+    Returns `(reachable, model_names, status_ru)`. Never raises.
+    """
+    import json
+    import urllib.request
+
+    root = (base_url or DEFAULT_OLLAMA_BASE_URL).strip().rstrip("/")
+    if root.endswith("/v1"):
+        root = root[:-3].rstrip("/")
+    tags_url = f"{root}/api/tags"
+    req = urllib.request.Request(
+        tags_url,
+        headers={"User-Agent": "ru-open-skydive/0.4"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            payload = json.loads(raw)
+    except Exception:
+        return (
+            False,
+            [],
+            f"Ollama не запущен по адресу {root} — запустите Ollama или выполните: ollama pull qwen2.5:7b",
+        )
+
+    models_raw = payload.get("models") if isinstance(payload, dict) else None
+    names: list[str] = []
+    seen: set[str] = set()
+    if isinstance(models_raw, list):
+        for item in models_raw:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or item.get("model") or "").strip()
+            if name and name not in seen:
+                seen.add(name)
+                names.append(name)
+
+    if not names:
+        return (
+            True,
+            [],
+            "Ollama запущен, но модели ещё не скачаны. Выполните: ollama pull qwen2.5:7b",
+        )
+    return True, names, f"Найдено локальных моделей в Ollama: {len(names)}"
+
 
 def load_dotenv(path: str | Path = ".env", *, override: bool = False) -> dict[str, str]:
     """Load simple KEY=VALUE lines from a `.env` file into `os.environ` using stdlib only."""
@@ -143,6 +358,7 @@ class AgentConfig:
     stt_model: str = "whisper-1"
     stt_language: str = "ru"
     stt_backend: str = "api"
+    stt_local_model: str = "base"
     tts_backend: str = "none"
     tts_voice: str = "ru-RU-DmitryNeural"
     hotkey: str = "alt+space"
@@ -286,6 +502,7 @@ class AgentConfig:
             else "api"
         )
         stt_backend = source.get("STT_BACKEND", "").strip().lower() or default_stt_backend
+        stt_local_model = source.get("STT_LOCAL_MODEL", "").strip().lower() or "base"
 
         tts_backend = source.get("TTS_BACKEND", "").strip().lower() or "none"
         tts_voice = source.get("TTS_VOICE", "").strip() or "ru-RU-DmitryNeural"
@@ -332,6 +549,7 @@ class AgentConfig:
             stt_model=stt_model,
             stt_language=stt_language,
             stt_backend=stt_backend,
+            stt_local_model=stt_local_model,
             tts_backend=tts_backend,
             tts_voice=tts_voice,
             hotkey=hotkey,
@@ -359,6 +577,10 @@ class AgentConfig:
     def chat_completions_url(self) -> str:
         """Full OpenAI-compatible `/v1/chat/completions` URL."""
         return _join_v1(self.openai_base_url, "v1/chat/completions")
+
+    def models_url(self) -> str:
+        """Full OpenAI-compatible `/v1/models` URL."""
+        return _join_v1(self.openai_base_url, "v1/models")
 
     def anthropic_messages_url(self) -> str:
         """Full Anthropic-compatible `/v1/messages` URL."""

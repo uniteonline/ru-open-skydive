@@ -197,12 +197,106 @@ class TestConfigAndPresets(unittest.TestCase):
                 self.assertEqual(cfg_claude.fast_model, "deepseek-v4-1-flash")
                 self.assertEqual(cfg_claude.vision_model, "claude-opus-5-6-kiro")
                 self.assertEqual(cfg_claude.vision_protocol, "anthropic")
+
+                # Local Ollama preset persists discovered local models cleanly, and switching back to Modelseed cleans them
+                from voice_pc_agent.hud import apply_ollama_preset_env
+
+                cfg_local = apply_ollama_preset_env(
+                    base_url="http://localhost:11434/v1",
+                    fast_model="qwen2.5:7b",
+                    vision_model="qwen2.5vl:7b",
+                    env_path=env_file,
+                )
+                self.assertEqual(cfg_local.preset, "ollama")
+                self.assertEqual(cfg_local.fast_model, "qwen2.5:7b")
+                self.assertEqual(cfg_local.vision_model, "qwen2.5vl:7b")
+                self.assertEqual(cfg_local.vision_protocol, "openai")
+
+                cfg_back = apply_modelseed_preset_env(
+                    "sk-real-key-123",
+                    env_path=env_file,
+                    region="ru",
+                    fast_model="deepseek-v4-1-flash — Быстрый и экономный (рек.)",
+                    vision_model="claude-sonnet-5-6 — Лучший для экрана (рек.)",
+                )
+                self.assertEqual(cfg_back.preset, "modelseed")
+                self.assertEqual(cfg_back.fast_model, "deepseek-v4-1-flash")
+                self.assertEqual(cfg_back.vision_model, "claude-sonnet-5-6")
+                self.assertEqual(cfg_back.vision_protocol, "anthropic")
             finally:
                 for k, v in old_env.items():
                     if v is None:
                         os.environ.pop(k, None)
                     else:
                         os.environ[k] = v
+
+    def test_ollama_discovery_clipboard_key_and_friendly_errors(self) -> None:
+        from voice_pc_agent.config import (
+            discover_ollama_models,
+            extract_clipboard_modelseed_key,
+            format_friendly_error_ru,
+            format_model_option,
+            parse_model_option,
+            pick_default_ollama_models,
+            verify_api_key,
+        )
+
+        # Clipboard key auto-detection
+        self.assertEqual(
+            extract_clipboard_modelseed_key("  sk-1234567890abcdef123456  \n"),
+            "sk-1234567890abcdef123456",
+        )
+        self.assertIsNone(extract_clipboard_modelseed_key("sk-your-modelseed-api-key"))
+        self.assertIsNone(extract_clipboard_modelseed_key("sk-short"))
+        self.assertIsNone(extract_clipboard_modelseed_key("sk-abc123456789012345 with space"))
+        self.assertIsNone(extract_clipboard_modelseed_key("not-a-key"))
+
+        # Friendly model dropdown option round-trip
+        disp = format_model_option("deepseek-v4-1-flash")
+        self.assertIn("deepseek-v4-1-flash", disp)
+        self.assertEqual(parse_model_option(disp), "deepseek-v4-1-flash")
+        self.assertEqual(parse_model_option("qwen2.5:7b"), "qwen2.5:7b")
+
+        # Friendly Russian error translator
+        self.assertIn("не подошёл", format_friendly_error_ru("HTTP 401 Invalid token"))
+        self.assertIn("кредиты", format_friendly_error_ru("HTTP 402 insufficient_user_quota"))
+        self.assertIn("faster-whisper", format_friendly_error_ru("установите faster-whisper"))
+        self.assertIn("микрофон", format_friendly_error_ru("PortAudio sounddevice error"))
+
+        # Smart local Ollama model selection
+        fast_m, vision_m = pick_default_ollama_models(["llama3.2:3b", "qwen2.5:7b", "qwen2.5vl:7b"])
+        self.assertEqual(fast_m, "qwen2.5:7b")
+        self.assertEqual(vision_m, "qwen2.5vl:7b")
+
+        # Mocked Ollama /api/tags discovery
+        fake_tags = json.dumps(
+            {"models": [{"name": "qwen2.5:7b"}, {"name": "qwen2.5vl:7b"}, {"name": "qwen2.5:7b"}]}
+        ).encode("utf-8")
+
+        class _FakeResp:
+            status = 200
+            def __init__(self, body: bytes) -> None:
+                self._body = body
+            def read(self) -> bytes:
+                return self._body
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        with mock.patch("urllib.request.urlopen", return_value=_FakeResp(fake_tags)):
+            reachable, models, status_ru = discover_ollama_models("http://localhost:11434/v1")
+            self.assertTrue(reachable)
+            self.assertEqual(models, ["qwen2.5:7b", "qwen2.5vl:7b"])
+            self.assertIn("2", status_ru)
+
+        # Mocked verify_api_key success
+        fake_models = json.dumps({"data": [{"id": "deepseek-v4-1-flash"}, {"id": "claude-sonnet-5-6"}]}).encode("utf-8")
+        cfg = AgentConfig.from_env(preset="modelseed", env={"MODELSEED_API_KEY": "sk-valid-key-1234567890"})
+        with mock.patch("urllib.request.urlopen", return_value=_FakeResp(fake_models)):
+            ok, msg = verify_api_key(cfg)
+            self.assertTrue(ok)
+            self.assertIn("2 моделей", msg)
 
     def test_stdlib_dotenv_loader(self) -> None:
         with tempfile.TemporaryDirectory() as tmp_dir:

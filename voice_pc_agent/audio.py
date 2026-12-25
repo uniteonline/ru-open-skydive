@@ -77,6 +77,9 @@ def _guess_audio_mime(filename: str) -> str:
     return guessed or "application/octet-stream"
 
 
+_LOCAL_WHISPER_MODEL_CACHE: dict[tuple[str, str, str], Any] = {}
+
+
 class WhisperSTTClient:
     """Russian Speech-to-Text client supporting OpenAI/Whisper HTTP API and local `faster-whisper`."""
 
@@ -89,7 +92,8 @@ class WhisperSTTClient:
         language: str = "ru",
         backend: str = "api",
         timeout: float = 45.0,
-        local_model_size: str = "small",
+        local_model_size: str = "base",
+        on_status: Callable[[str], None] | None = None,
     ) -> None:
         self.transcriptions_url = transcriptions_url
         self.api_key = api_key
@@ -97,7 +101,8 @@ class WhisperSTTClient:
         self.language = language
         self.backend = backend.strip().lower() or "api"
         self.timeout = timeout
-        self.local_model_size = local_model_size
+        self.local_model_size = (local_model_size or "base").strip().lower()
+        self.on_status = on_status
 
     def transcribe_file(self, audio_path: str | Path) -> str:
         """Transcribe an audio file (`.wav`, `.ogg`, `.mp3`, `.m4a`, etc.) into Russian text."""
@@ -177,10 +182,21 @@ class WhisperSTTClient:
         except ImportError as exc:
             raise RuntimeError(
                 "Для локального распознавания речи установите `faster-whisper`: "
-                "pip install faster-whisper (или pip install -e '.[local-stt]')."
+                "pip install faster-whisper (или запустите install-windows.bat)."
             ) from exc
 
-        model = WhisperModel(self.local_model_size, device="auto", compute_type="int8")
+        cache_key = (self.local_model_size, "auto", "int8")
+        model = _LOCAL_WHISPER_MODEL_CACHE.get(cache_key)
+        if model is None:
+            if self.on_status is not None:
+                try:
+                    self.on_status(
+                        f"⏳ Загружаю локальную модель речи ({self.local_model_size}, 1-й раз)..."
+                    )
+                except Exception:
+                    pass
+            model = WhisperModel(self.local_model_size, device="auto", compute_type="int8")
+            _LOCAL_WHISPER_MODEL_CACHE[cache_key] = model
         segments, _ = model.transcribe(str(path), language=self.language)
         return " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
 
@@ -289,6 +305,7 @@ def record_microphone_vad_wav(
     no_speech_timeout: float = 4.5,
     sample_rate: int = 16000,
     abort_check: Callable[[], bool] | None = None,
+    stop_check: Callable[[], bool] | None = None,
     on_level: Callable[[float], None] | None = None,
 ) -> bytes:
     """Record mono 16-bit WAV audio with adaptive silence stop (auto-finishes when user stops speaking)."""
@@ -315,6 +332,8 @@ def record_microphone_vad_wav(
     with sd.InputStream(samplerate=sample_rate, channels=1, dtype="int16", blocksize=block_frames) as stream:
         while True:
             if abort_check is not None and abort_check():
+                break
+            if stop_check is not None and stop_check():
                 break
             data, _overflowed = stream.read(block_frames)
             raw_chunk = np.asarray(data, dtype="int16").tobytes()

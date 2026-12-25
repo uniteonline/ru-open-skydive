@@ -6,6 +6,7 @@ import argparse
 import dataclasses
 import importlib.util
 import json
+import os
 import platform
 import sys
 import threading
@@ -174,7 +175,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _build_effective_config(args: argparse.Namespace) -> AgentConfig:
     load_dotenv()
-    cfg = AgentConfig.from_env(preset=args.preset)
+    effective_preset = args.preset
+    if (
+        effective_preset is None
+        and getattr(args, "hud", False)
+        and not os.environ.get("AGENT_PRESET", "").strip()
+        and not os.environ.get("OPENAI_BASE_URL", "").strip()
+        and not os.environ.get("ANTHROPIC_BASE_URL", "").strip()
+        and not os.environ.get("OLLAMA_BASE_URL", "").strip()
+    ):
+        effective_preset = "modelseed"
+    cfg = AgentConfig.from_env(preset=effective_preset)
     updates: dict[str, Any] = {}
     if args.dry_run:
         updates["dry_run"] = True
@@ -410,6 +421,7 @@ def run_audio(
         language=config.stt_language,
         backend=config.stt_backend,
         timeout=config.timeout_seconds,
+        local_model_size=config.stt_local_model,
     )
     transcript = stt.transcribe_file(audio_path)
     if not json_output:
@@ -449,6 +461,7 @@ def run_listen_loop(
         language=config.stt_language,
         backend=config.stt_backend,
         timeout=config.timeout_seconds,
+        local_model_size=config.stt_local_model,
     )
 
     def _to_pynput_hotkey(combo: str) -> str:

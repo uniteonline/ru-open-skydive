@@ -1,11 +1,12 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
-title ru-open-skydive — Голосовой ИИ-агент для Windows (Modelseed MIT)
+cd /d "%~dp0"
+title ru-open-skydive — Установка и запуск (1 клик)
 
 echo ============================================================================
-echo   ru-open-skydive (v0.4.0) — Русскоязычный голосовой ИИ-агент для Windows
-echo   OpenAI Skydive MIT-аналог · Плавающий HUD · Подсветка кликов · Защита банков
+echo   ru-open-skydive v0.4 — Голосовой ИИ-агент для Windows (Modelseed MIT)
+echo   Первый запуск: ставим всё автоматически и сразу открываем панель HUD
 echo ============================================================================
 echo.
 
@@ -17,30 +18,35 @@ if not defined PY_CMD (
   where python >nul 2>&1 && set "PY_CMD=python"
 )
 if not defined PY_CMD (
-  echo [!] Python 3.10+ не найден. Откройте https://www.python.org/downloads/windows/
-  echo     При установке обязательно отметьте "Add Python to PATH".
+  echo [!] Python 3.10+ не найден на этом компьютере.
+  echo     Открываем страницу загрузки Python для Windows...
+  echo     ВАЖНО: при установке отметьте галочку "Add Python to PATH".
+  start "" "https://www.python.org/downloads/windows/"
   pause
   exit /b 1
 )
 
-echo [1/4] Проверка Python...
+echo [1/3] Python найден:
 %PY_CMD% --version
 
 if not exist ".venv\Scripts\python.exe" (
   echo.
-  echo [2/4] Создаём изолированное окружение .venv и ставим пакеты экрана/голоса...
+  echo [2/3] Создаём окружение .venv и устанавливаем пакеты экрана и голоса (~1 мин)...
   %PY_CMD% -m venv .venv
   if errorlevel 1 (
-    echo [!] Не удалось создать .venv. Продолжаем с системным Python.
+    echo [!] Не удалось создать .venv — пробуем системный Python.
     set "VENV_PY=%PY_CMD%"
   ) else (
     set "VENV_PY=.venv\Scripts\python.exe"
     "!VENV_PY!" -m pip install --upgrade pip >nul 2>&1
     "!VENV_PY!" -m pip install -r requirements.txt
+    echo.
+    echo [+] Устанавливаем локальное распознавание речи (faster-whisper, 0 руб.)...
+    "!VENV_PY!" -m pip install faster-whisper >nul 2>&1 || echo [i] faster-whisper пропущен — текстовый ввод и Win+H работают сразу.
   )
 ) else (
   set "VENV_PY=.venv\Scripts\python.exe"
-  echo [2/4] Окружение .venv уже готово.
+  echo [2/3] Окружение .venv уже готово.
 )
 
 if not exist ".env" (
@@ -55,78 +61,27 @@ if not exist ".env" (
       echo VISION_MODEL=claude-sonnet-5-6
       echo VISION_PROTOCOL=anthropic
       echo STT_BACKEND=faster-whisper
+      echo STT_LOCAL_MODEL=base
     ) > ".env"
   )
 )
 
-echo.
-echo [3/4] Проверка API-ключа Modelseed (.env)...
-set "HAS_KEY=0"
-for /f "usebackq tokens=1,* delims==" %%A in (".env") do (
-  if /I "%%A"=="MODELSEED_API_KEY" (
-    set "CUR_VAL=%%B"
-    if defined CUR_VAL (
-      echo !CUR_VAL! | findstr /B /I "sk-" >nul && (
-        echo !CUR_VAL! | findstr /I "ваш-ключ your-key placeholder" >nul || set "HAS_KEY=1"
-      )
-    )
-  )
-)
-
-set "SIGNUP_URL=https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=win_installer&utm_campaign=ru-open-skydive"
-
-if "!HAS_KEY!"=="0" (
+if /I "%~1"=="--cli" (
   echo.
-  echo   API-ключ ещё не указан.
-  echo   Бесплатный старт: 200+ тестовых кредитов без карты и VPN (хватит на 200+ команд).
-  echo   Нажмите ENTER, чтобы открыть страницу получения ключа в браузере,
-  echo   или сразу вставьте ваш ключ (начинается с sk-):
-  echo.
-  set /p "USER_KEY=MODELSEED_API_KEY (или ENTER для получения): "
-  if "!USER_KEY!"=="" (
-    echo   Открываем !SIGNUP_URL! ...
-    start "" "!SIGNUP_URL!"
-    echo.
-    set /p "USER_KEY=Вставьте скопированный ключ sk-... (или ENTER чтобы пропустить): "
-  )
-  if not "!USER_KEY!"=="" (
-    "!VENV_PY!" -c "import os; from voice_pc_agent.hud import apply_modelseed_preset_env; apply_modelseed_preset_env(os.environ.get('USER_KEY', ''), env_path='.env', region='ru')"
-    echo   [+] Ключ и модели Modelseed (deepseek-v4-1-flash + claude-sonnet-5-6) сохранены в .env!
-  )
-)
-
-echo.
-echo [4/4] Диагностика среды Windows, DPI и PrivacyGuard...
-"!VENV_PY!" -m voice_pc_agent --preset modelseed --check
-
-echo.
-echo ============================================================================
-echo   Выберите действие:
-echo     [1] Запустить плавающую панель Skydive HUD (голос VAD, текст, подсветка кликов)
-echo     [2] Безопасный тест без кликов (--dry-run: "Открой Ozon и найди SSD 2 ТБ")
-echo     [3] Консольный Push-to-Talk (Alt+Space — говорить с автостопом, Esc — стоп)
-echo     [4] Открыть кабинет Modelseed (ключи и баланс)
-echo     [0] Выход
-echo ============================================================================
-set /p "CHOICE=Ваш выбор [1/2/3/4/0] (Enter = 1): "
-if "%CHOICE%"=="" set "CHOICE=1"
-
-if "%CHOICE%"=="1" (
-  if exist ".venv\Scripts\pythonw.exe" (
-    start "" ".venv\Scripts\pythonw.exe" -m voice_pc_agent --preset modelseed --hud
-  ) else (
-    "!VENV_PY!" -m voice_pc_agent --preset modelseed --hud
-  )
-) else if "%CHOICE%"=="2" (
-  "!VENV_PY!" -m voice_pc_agent --preset modelseed --dry-run --once "Открой Ozon и найди SSD 2 ТБ"
+  echo [3/3] Режим диагностики CLI (--check)...
+  "!VENV_PY!" -m voice_pc_agent --check
   pause
-) else if "%CHOICE%"=="3" (
-  echo.
-  echo   Нажмите Alt+Space чтобы продиктовать команду (автостоп по тишине). Esc — экстренная остановка.
-  "!VENV_PY!" -m voice_pc_agent --preset modelseed --listen --hotkey alt+space
-  pause
-) else if "%CHOICE%"=="4" (
-  start "" "https://console.modelseed.dev/keys?tool=ru-open-skydive&utm_source=github&utm_medium=win_installer&utm_campaign=ru-open-skydive"
+  exit /b 0
 )
 
+echo.
+echo [3/3] Запускаем плавающую панель ru-open-skydive HUD...
+echo       Ключ и модели настраиваются прямо внутри окна (кнопка «⚙ Настройки»).
+if exist ".venv\Scripts\pythonw.exe" (
+  start "" ".venv\Scripts\pythonw.exe" -m voice_pc_agent --hud
+) else (
+  start "" "!VENV_PY!" -m voice_pc_agent --hud
+)
+timeout /t 2 /nobreak >nul
 endlocal
+exit /b 0
