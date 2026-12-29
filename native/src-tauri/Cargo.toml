@@ -1,0 +1,49 @@
+[package]
+name = "ru-skydive"
+version = "1.0.0"
+edition = "2021"
+description = "ru-skydive — Native Rust + Tauri v2 Liquid Glass Conversational Voice & Computer-Use AI Agent for Windows (MIT)"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls"] }
+tokio = { version = "1", features = ["macros", "sync", "time", "rt-multi-thread"] }
+dirs = "6"
+open = "5"
+which = "8"
+base64 = "0.22"
+getrandom = "0.3"
+sha2 = "0.10"
+cpal = "0.15"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_Variant",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_DataExchange",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Accessibility",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Dwm",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

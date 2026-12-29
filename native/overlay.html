@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ru-skydive Overlay</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background: transparent !important;
+        pointer-events: none;
+        user-select: none;
+        font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+      #overlay-root {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      .target-box {
+        position: fixed;
+        border-radius: 10px;
+        border: 2px solid var(--hl-color, #34d399);
+        background: color-mix(in srgb, var(--hl-color, #34d399) 8%, transparent);
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
+        animation: popIn 0.16s ease-out forwards;
+      }
+      .target-label {
+        position: absolute;
+        left: 50%;
+        top: -34px;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        padding: 4px 10px;
+        border-radius: 7px;
+        background: rgba(18, 20, 24, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #eef1f5;
+        font-size: 12px;
+        font-weight: 500;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      }
+      .target-label.below {
+        top: auto;
+        bottom: -34px;
+      }
+      @keyframes popIn {
+        from { transform: scale(1.06); opacity: 0; }
+        to   { transform: scale(1); opacity: 1; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="overlay-root"></div>
+    <script type="module" src="/src/overlay.ts"></script>
+  </body>
+</html>

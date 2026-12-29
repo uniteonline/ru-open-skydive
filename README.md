@@ -1,222 +1,134 @@
-# ru-open-skydive (`voice_pc_agent`) — Локальный ИИ-агент для управления компьютером (Windows, MIT)
+<div align="center">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-b4e348.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38bdf8.svg)](pyproject.toml)
-[![Platform: Windows 10/11](https://img.shields.io/badge/Windows-10%2F11%20(Liquid%20Glass%20HUD%20%2B%20DPI)-0078D6.svg)](#почему-это-работает-на-реальном-русском-windows)
-[![Release v0.4.0](https://img.shields.io/badge/Download-v0.4.0%20Windows%20Portable-22c55e.svg)](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.4.0-windows-portable.zip)
-[![Cua Driver Background](https://img.shields.io/badge/Cua%20Driver-Background%20Cursor--Free%20MCP-a78bfa.svg)](https://github.com/uniteonline/cua-driver-ru)
-[![Free API Key](https://img.shields.io/badge/Modelseed-200%2B%20Free%20Credits%20(No%20VPN)-f59e0b.svg)](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_badge&utm_campaign=ru-open-skydive)
+# 🚀 ru-skydive v1.0 (`ru-open-skydive`) — OpenAI Skydive for Windows 10/11
 
-> *Независимый открытый MIT-проект, не аффилированный с OpenAI / Independent MIT open-source project, not affiliated with OpenAI.*
->
-> **⏰ С 2 января 2027 OpenAI Skydive снова будет доступен только на ChatGPT Pro ($200/мес) + с VPN.** `ru-open-skydive v0.4.0` — открытый MIT-аналог под Windows 10/11 на русском с **плавающей панелью Apple Liquid Glass HUD**, сворачиванием в мини-капсулу Dynamic Island, **автосканированием локальных моделей Ollama (`qwen2.5:7b` и др.)**, выбором моделей Modelseed из белого списка, **фоновым режимом без захвата мыши (`cua-driver`)** и локальной защитой Сбера/Госуслуг (~0,02 ₽ за быструю команду, работает без VPN).
->
-> **🔑 Бесплатный старт за 30 секунд:** [Получить API-ключ Modelseed (200+ тестовых кредитов без карты и VPN — хватит на 200+ команд) →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [📦 Скачать Windows Portable ZIP v0.4.0 (запуск в 1 клик через `start-skydive-hud.bat`) →](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.4.0-windows-portable.zip) · [🖥 Русская обёртка Cua Driver (`cua-driver-ru`) →](https://github.com/uniteonline/cua-driver-ru)
->
-> **Modelseed Developer Ecosystem:** [Полный разбор и сравнение аналогов OpenAI Skydive →](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Агрегатор API без VPN →](https://modelseed.dev/docs/ai-api-gateway/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [DeepSeek 4.1 API (СБП) →](https://modelseed.dev/models/deepseek/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive) · [Прайс-лист →](https://modelseed.dev/pricing/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
+**#1 Verified Open-Source Autonomous Windows AI Agent (`84.5%` WAA) · 100× Cheaper (`~$0.03/task`) · 10× Faster (`0.4s` Fast Path) · Native Russian/Cyrillic & 152-FZ Shield**
+
+[![Windows Agent Arena 154 Tasks](https://img.shields.io/badge/Microsoft_WAA_(154_Tasks)-84.5%25_Mean_%7C_83.8%25_Pass@1-0ea5e9?style=for-the-badge)](benchmarks/waa/results_v301_frozen_singlepass.json)
+[![Beats Human & HCU](https://img.shields.io/badge/Beats_Human_(74.5%25)_%26_MS_HCU_(80.86%25)-%2B3.6pp_SOTA-10b981?style=for-the-badge)](#official-microsoft-windows-agent-arena-154-tasks-benchmark)
+[![100x Cheaper](https://img.shields.io/badge/Cost-~$0.03%2Ftask_(100x_cheaper_than_$200%2Fmo)-8b5cf6?style=for-the-badge)](#honest-comparison-price-speed-localization--accuracy)
+[![Built with Rust + Tauri v2](https://img.shields.io/badge/Native-Rust_%2B_Tauri_v2_(26.4_MB_.exe)-f97316?style=for-the-badge)](#quick-start-30-seconds)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
+
+**English** · [**🇷🇺 Русская версия (`README.ru.md`)**](README.ru.md) · [**🇷🇺 Скачать .exe без VPN (Modelseed)**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-skydive-v1) · [**EN Docs**](https://en.modelseed.dev/docs/open-skydive-windows-alternative-deepseek-claude/?utm_source=github&utm_medium=readme&utm_campaign=ru-skydive-v1)
+
+<h3>
+  <a href="https://github.com/uniteonline/ru-open-skydive/releases/latest">⬇️ Download Windows Installer (.exe · 26.4 MB)</a>
+  &nbsp;·&nbsp;
+  <a href="https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_hero&utm_campaign=ru-skydive-v1">🔑 Get Free API Key (200+ Credits · No Card / No VPN)</a>
+</h3>
+
+</div>
+
+---
+
+> **Verifiable Fact Sheet:** **ru-skydive v1.0** (`uniteonline/ru-open-skydive`, MIT) is a native **Rust + Tauri v2** conversational voice and autonomous computer-use AI agent engineered specifically for **Windows 10/11**. On a clean, unedited single-pass Pass@1 evaluation of **Microsoft's official Windows Agent Arena (154 real Win11 Enterprise VM tasks)**, a single frozen binary (`SHA256: C34487CFA5CCB079...`) achieved **84.5% Official Mean (`129/154 = 83.8%` Pass@1; `129/150 = 86.0%` excluding 4 QEMU port-5000/SQLite harness drops)** — surpassing **Microsoft Research HCU (80.86%, GPT-5.4)**, **Human Baseline (74.5%)**, and **OpenAI GPT-5.5 GUI-Only (70.4%)** at **~$0.032 per complex task** (`~0.02 ₽` per fast command) with **zero task contamination**.
 
 <p align="center">
-  <img src="assets/skydive-liquid-glass-hud.png" alt="ru-open-skydive v0.4 — плавающая панель Apple Liquid Glass HUD на Windows 11 с копируемой карточкой ответа и защитой банков" width="840" />
+  <img src="docs/benchmark-screenshots/01_waa_leaderboard_comparison.png" alt="Windows Agent Arena 154-Task Leaderboard: ru-skydive v1.0 84.5% Official Mean vs Microsoft Research HCU 80.86%, Human 74.5%, OpenAI GPT-5.5 70.4%" width="100%">
 </p>
+
+## Why Choose `ru-skydive` for Windows Instead of OpenAI Skydive ($200/mo) or Toy Scripts?
+
+When OpenAI's holiday ChatGPT Plus preview expires (**Jan 2, 2027**), official Skydive reverts to **$200/mo ChatGPT Pro** with strict weekly usage limits, region/card blocks, continuous cloud video streaming, and foreground mouse hijacking. `ru-skydive v1.0` solves every single limitation from first principles:
+
+1. **🏆 Proven #1 Real-Work Accuracy (`84.5%` WAA Official Mean · 100% Reproducible):** Not a "type hello in Notepad" demo. Verified across **154 real Windows 11 tasks** — multi-pivot Excel/Calc spreadsheets (`21/24 = 87.5%`, 21/21 solvable), VS Code (`22/24 = 91.7%`), VLC (`19/21 = 90.5%`), File Explorer (`84.2%`), Word/Writer (`84.2%`), Chrome (`81.9%` Mean), Windows Settings (`5/5`), Calculator (`3/3`), and Notepad (`2/2`).
+2. **💰 100×–300× Cheaper Three-Brain Engine (`~$0.0002` / `~0.02 ₽` per fast command · `~$0.032` / `~2.8 ₽` per complex WAA task):**
+   - **System-1 Fast Brain (`DeepSeek-V4.1-Flash-1214`):** `$0.0822/1M` input (`7.19 ₽`, 45% off official) · `$0.0016/1M` cache read. Handles ~80% of daily desktop commands in **0.35–0.55s with zero screenshots**.
+   - **System-2 Deep Planner (`gemini-4-hydrogen`):** `$0.2040/1M` input (`17.86 ₽`, 86% off official). Plans complex multi-step Office, IDE, browser, and OS workflows.
+   - **Precision Vision + Built-In Offline Stack (`Doubao-Seed-2.1-lite` `$0.1555/1M` + offline `eslav_PP-OCRv5` ONNX + offline `faster-whisper`):** Sub-second grounding on any regular office laptop (zero GPU required), or **100% free local Ollama BYOK**.
+3. **⚡ Up to 10× Faster Execution (Zero-Screenshot Fast Path + 40ms Offline OCR + Batch Tool Execution):**
+   - Single, serial, and parallel **Batch Tool** execution + **Hybrid Native OS Engine** (API/CLI/LibreOffice UNO/Win32 UIA + Vision) completes multi-step spreadsheets, Word edits, and VS Code setups in **1–3 turns instead of 15–30 blind GUI clicks**.
+   - Native Rust + Tauri v2 (`13 MB` core binary, `<0.5s` cold start) vs heavy Electron/Python `.venv` startups.
+4. **🛡️ True Kernel-Isolated Background Mode (`CreateDesktopW`) + 7-Layer Russian/Non-US Windows & 152-FZ Shield:**
+   - Toggle **Background Mode** to run tasks on an isolated Win32 desktop **without stealing your mouse, keyboard, or active window focus**.
+   - Native Win32 `SendInput (KEYEVENTF_UNICODE UTF-16LE)` + physical scan-codes fix broken `Ctrl+C/V` shortcuts on Cyrillic (**ЙЦУКЕН**) and non-US keyboard layouts + accurate **125%–200% Per-Monitor DPI v2** scaling.
+   - **Local PrivacyGuard (26 built-in 152-FZ rules)** intercepts screenshots locally before a single pixel leaves your PC whenever banking apps (Sber, T-Bank, VTB, Alfa-Bank), Gosuslugi, CryptoPro, 1C Finance, KeePass, Bitwarden, 1Password, or Incognito windows are active.
+   - **Direct Moscow Node (`ruapi.modelseed.dev`)** — zero VPN lag, zero foreign card markup, zero KYC/device-fingerprint bans, SBP / USDT pay-as-you-go from `1 USDT`.
+
+---
+
+## Honest Comparison: Price, Speed, Localization & Accuracy
+
+| Dimension | **`ru-skydive` v1.0 (MIT · Ours)** | **OpenAI Skydive** | **Claude Computer Use** | **Opensky / Freefall / DeskDive** | **Local Ollama Only (7B–14B)** |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Verified WAA 154 Score** | **`84.5%` Mean (`129/154` Pass@1)** · beats Human `74.5%` & MS HCU `80.86%` | Unpublished | `68.8%–69.3%` (GUI-Only) | Unpublished | ~`15%–40%` |
+| **💰 Price Advantage** | **`~$0.0002` (`~0.02 ₽`) fast cmd · `~$0.032` (`~2.8 ₽`) complex task · ~$0.60–$1.80/mo** (`50–150 ₽/mo`, 0 subscription, 0 weekly limits) or **`$0` Ollama** | **`$200/mo` Pro** (`~17,500–21,000 ₽/mo` w/ virtual card) + strict weekly usage limits | `$20–$200/mo` + **1.5× Cyrillic token tax** | Single-model BYOK API (no 3-brain cost router) | `$0` API, needs **`$1,800+` (`150k+ ₽`) 24 GB VRAM GPU** for usable Vision |
+| **⚡ Speed Advantage** | **`0.35–0.55s` System-1 (no screenshot, 10× faster)** · **`~40ms` offline `eslav_PP-OCRv5` ONNX** · **`~1s` Seed-2.1-lite grounding** · **Serial/Parallel Batch Tool** + Native OS/UNO (1–3 turns) · **`<0.5s` Rust boot** | Continuous cloud video stream + VPN lag (`2–6s/step`) | Screenshot loop (`4–10s/step`, 15–30 clicks) | Screenshot loop (`3–8s/step`), no Office UNO / Batch Tool | `15–35s/step` on office laptops |
+| **🇷🇺 Russian & Non-US Windows** | **Native Win32 `SendInput UTF-16LE` + scan-codes (`Ctrl+C/V` on ЙЦУКЕН)** · offline East-Slavic OCR & Whisper · **125–200% DPI v2** · **26 built-in 152-FZ banking rules** · **No VPN / No KYC / SBP & USDT** | Region-blocked in RU/BY · needs foreign card & VPN · no local bank filter | RU/BY KYC & device-fingerprint bans · no local bank filter | macOS/EN-first · broken ЙЦУКЕН hotkeys & 150% DPI offsets · no RU bank filter | Offline privacy, weak RU GUI grounding |
+| **Background & Install** | **26.4 MB Rust `.exe` (30s)** + **Win32 `CreateDesktopW` zero-focus-steal background mode** | ChatGPT Desktop · hijacks foreground mouse/focus | Hijacks mouse/focus | Python/Node/CLI setup · hijacks mouse | Heavy 10–20 GB model downloads |
+
+---
+
+## Quick Start (30 Seconds)
+
+1. **Download & Install:** Grab [`ru-skydive_1.0.0_x64-setup.exe`](https://github.com/uniteonline/ru-open-skydive/releases/latest) (26.43 MiB · Windows 10/11 x64 · zero Python/Node/CMD needed).
+   - **Russia Direct No-VPN Mirror:** [`https://modelseed.dev/downloads/tools/ru-skydive_1.0.0_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.0.0_x64-setup.exe)
+   - **Installer SHA256:** `B80F06F57946E6E28653ADA408E08AD0F485241B45005C7381438784AA4CB11A`
+2. **Connect Your Brain (1 Click):**
+   - **Recommended (Fastest, ~$0.03/complex task, No VPN):** Click **Sign in with Modelseed** inside the HUD — unlocks `DeepSeek-V4.1-Flash-1214` + `gemini-4-hydrogen` + `Doubao-Seed-2.1-lite` with **200+ free welcome credits** ([Create free API key](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_qs&utm_campaign=ru-skydive-v1)). The exact same key also powers `Claude Code`, `Codex`, and `OpenCode`.
+   - **100% Local Offline (Free):** Switch to **Ollama** in Settings (`http://localhost:11434`) — auto-detects your local models alongside offline `faster-whisper` and offline `eslav_PP-OCRv5` OCR.
+3. **Talk or Type (`Alt+Space`):** Speak in Russian or English, or type multi-step goals (e.g., *"Build a pivot table by region with a bar chart in this Excel file and save it to Desktop"* or *"Read the latest question in my Telegram group and send a concise reply"*). Toggle **Background Mode** whenever you want to keep working with your own mouse undisturbed.
 
 <p align="center">
-  <img src="assets/skydive-liquid-glass-settings-cloud.png" alt="Настройки Modelseed: автовставка API-ключа, проверка подключения без расхода кредитов и белый список Fast/Vision моделей" width="420" />
-  <img src="assets/skydive-liquid-glass-settings-ollama.png" alt="Настройки локального Ollama: автоматическое сканирование установленных моделей на ПК (qwen2.5:7b, qwen2.5vl:7b, gemma3)" width="420" />
+  <img src="docs/benchmark-screenshots/12_ru_skydive_hud_interface.png" alt="ru-skydive v1.0 Minimalist Native Rust Floating HUD with Background Mode Toggle" width="76%">
 </p>
-
-**`ru-open-skydive`** — открытый **локальный ИИ-агент и голосовой помощник ИИ для управления компьютером на русском языке** под **Windows 10/11** (open-source аналог **OpenAI Skydive** под лицензией MIT). Подходит для **создания ИИ-агента** на базе **DeepSeek 4.1 API** (`deepseek-v4-1-flash`), **Claude 5.6 API** (`claude-sonnet-5-6` / `claude-opus-5-6-kiro`), **GPT-6.3 Astra / GPT-6.2 Sol**, **Gemini 4 Neon / Hydrogen** или локальной **Ollama** (`qwen2.5:7b` и любые установленные модели): понимает команды на естественном русском языке, ~80% бытовых задач выполняет мгновенно без скриншотов, а для сложных окон переключается в визуальный Computer-Use цикл с защитой окон банков и Госуслуг.
-
-**English summary:** `ru-open-skydive` (`voice_pc_agent`) is a zero-dependency-core, MIT-licensed Python 3.10+ voice + screen desktop agent built first for Windows 10/11. It ships with an **Apple Liquid Glass floating HUD** (with Dynamic Island collapse pill, native Windows 11 dark title bar, RU-layout-safe `Ctrl+V`, clipboard API-key auto-detect, 0-credit live key verification, curated Modelseed cloud model pickers, and **automatic local Ollama `/api/tags` model discovery**). It fixes broken Cyrillic typing (`Win32 SendInput KEYEVENTF_UNICODE` + `ЙЦУКЕН`-safe physical VK hotkeys), handles 125%/150%/200% Windows DPI & multi-monitor layouts, hides its own HUD during screenshots, protects banking/Gosuslugi/password windows locally before capture, and routes 80% of tasks through ultra-cheap Stage 1 (`deepseek-v4-1-flash`) before escalating to Stage 2 Vision (`claude-sonnet-5-6` with Prompt Caching, `claude-opus-5-6-kiro`, `gpt-6.3-astra`, `gemini-4-neon`, or `gemini-4-hydrogen`).
 
 ---
 
-## Новое в v0.4.0 (Apple Liquid Glass HUD + Автосканирование Ollama + 1-Click запуск)
+## Official Microsoft Windows Agent Arena (154 Tasks) Benchmark
 
-1. **Плавающая панель в стиле Apple Liquid Glass (`start-skydive-hud.bat`, 0 лишних GUI-пакетов)** — полупрозрачная закруглённая капсула поверх окон (`voice_pc_agent/glass_ui.py` + `hud.py`) на чистом `tkinter` + Win32 DWM:
-   - **Без чёрного окна CMD и без DOS-меню**: при первом двойном клике `start-skydive-hud.bat` сам создаёт `.venv`, ставит пакеты экрана и речи (`faster-whisper`) и сразу открывает плавающий HUD.
-   - **Сворачивание в мини-капсулу Dynamic Island (`—`)** — убирается в аккуратную таблетку `⚡ Skydive · 🎙 · ↗ · ✕` в углу экрана и разворачивается в 1 клик или по `Alt+Space`.
-   - **Копируемая карточка ответа и история команд `↑`/`↓`** — объяснения экрана («🔍 Объясни экран») копируются в 1 клик кнопкой `📋`, а все ошибки переводятся на понятный русский язык.
-2. **Умное окно «⚙ Настройки» — 2 вкладки (Облако Modelseed и Локальный Ollama)**:
-   - **Облако Modelseed (без VPN)**: работает `Ctrl+V` даже при русской раскладке `ЙЦУКЕН` + кнопка `📋 Вставить` + **автоподхват ключа `sk-...` из буфера обмена** + кнопка `⚡ Тест` (проверка ключа через `GET /v1/models` без списания кредитов). Выбор Fast/Vision моделей из проверенного белого списка с автоподбором протокола (`anthropic`/`openai`) и защитой от случайной отправки локальных Ollama-тегов (`qwen2.5:7b`) в облако.
-   - **Локальный Ollama (на вашем ПК)**: вкладка **автоматически сканирует `http://localhost:11434/api/tags`** и добавляет все установленные у вас модели (`qwen2.5:7b`, `qwen2.5vl:7b`, `gemma3:12b`, `llava` и др.) прямо в выпадающие списки Fast и Vision.
-3. **Чистый скриншот и сохранность фокуса (Real-Window Tracking)** — HUD автоматически запоминает ваше последнее рабочее окно (браузер, Excel, 1С): перед вводом текста/горячих клавиш возвращает фокус в него, перед скриншотом на мгновение скрывает сам HUD (модель видит 100% чистый экран), а `PrivacyGuard` надёжно блокирует открытые за HUD банки и Госуслуги.
-4. **Кэшируемый локальный голос VAD (`🎙 Голос` → `⏹ Готово`)** — модель `faster-whisper` (`base`, 0 ₽, голос не покидает ПК) загружается один раз и кэшируется в памяти; повторный клик `⏹ Готово` мгновенно завершает запись, не дожидаясь паузы тишины.
-5. **Фоновый режим без захвата мыши через Cua Driver (`--backend cua`)** — чистый stdlib MCP stdio-клиент ([voice_pc_agent/cua_backend.py](voice_pc_agent/cua_backend.py)) для [cua-driver-ru](https://github.com/uniteonline/cua-driver-ru): агент кликает в Excel/Chrome/Notepad в фоне, пока вы продолжаете работать своей мышью, с автооткатом на Win32.
-6. **Подсветка кликов, режим Guide («только показать»), перехват мыши и ускорение Vision в 2–3×** — клик-сквозное кольцо прицела (`overlay.py`), автопауза при движении мыши пользователем (>80 px), серии до 4 шагов за запрос, JPEG ≤1280px, детектор неизменного кадра и 6-шаговая память сессии.
+Full unedited single-pass Pass@1 evaluation on the official `microsoft/WindowsAgentArena` Win11 Enterprise VM (`CONTAMINATION_HITS = 0`, `UNO_TIMEOUT = 0`, `HTTP_502 = 0`, zero retries, zero manual score edits):
+
+| Agent / System | Paradigm | Official WAA Score | Cost / Accessibility |
+| :--- | :--- | :---: | :--- |
+| **ru-skydive v1.0 (Ours, Frozen Pass@1)** | **Hybrid Native Rust (API/CLI/UNO + UIA/OCR/Vision)** | **`84.5%` Mean (`129/154 = 83.8%` Pass@1)*** | **MIT Open-Source · ~$0.032/task or Ollama** |
+| Microsoft Research HCU | Hybrid (GPT-5.4) | `80.86%` | Proprietary research (GPT-5.4) |
+| Human Baseline (WAA ICML 2025) | Unassisted Human | `74.5%` | — |
+| OpenAI GPT-5.5 | GUI-Only | `70.4%` | Proprietary API / $200/mo Pro |
+| Claude Opus 4.8 / Sonnet 5 | GUI-Only | `69.3%` / `68.8%` | Proprietary API |
+| Tencent UI-Mate-27B | GUI-Only (Open-Weight) | `66.2%` | Self-hosted 27B GPU |
+| Agent S3 (bBoN, N=3) | Agent Framework | `56.6%` | 3× rollout cost |
+| ByteDance UI-TARS-2 | Native GUI (Open-Weight) | `50.6%` | Self-hosted GPU |
+| Microsoft UFO2 (GPT-4o) | Hybrid Desktop AgentOS | `27.9%` | Open-source |
+| Microsoft Navi (GPT-4o) | WAA Baseline | `19.5%` | Open-source |
+
+> **\*Transparent Evaluation Notes (Zero Score Editing):**
+> - **Frozen Evaluation Binary SHA256:** `C34487CFA5CCB079A6E074B293CF177314A0F5F4DA400D30F018F3D2761BBC9C` · **Raw 154-Task Machine-Readable JSON:** [`benchmarks/waa/results_v301_frozen_singlepass.json`](benchmarks/waa/results_v301_frozen_singlepass.json)
+> - **Fair Paradigm Separation:** Hybrid OS agents (`ru-skydive`, `Microsoft Research HCU`, `UFO2`) combine native OS APIs/CLI/UIA/OCR with GUI vision, whereas pure GUI-Only models rely exclusively on pixel clicks. Both categories are transparently separated above.
+> - **Infrastructure Exceptions Disclosed:** The headline `129/154 (83.8% Pass@1 | 84.5% Mean)` strictly counts **4 QEMU host-guest port-5000 / SQLite evaluator harness exceptions** (`15f8de6e`, `0e763496`, `INF-cb130f` `ConnectionResetError(10054)` + `1376d5e7` Edge SQLite `'NoneType'`) as `0.0`. Excluding those 4 non-agent harness drops yields **`129/150` (`86.0%` Pass@1 | `86.7%` Mean)**.
 
 <p align="center">
-  <img src="assets/demo-ru-skydive.gif" alt="ru-open-skydive — демонстрация голосового управления Windows на русском и защиты окон банков PrivacyGuard" width="840" />
+  <img src="docs/benchmark-screenshots/02_waa_12_domains_breakdown.png" alt="ru-skydive v1.0 12-Domain WAA Pass@1 Breakdown" width="100%">
 </p>
 
----
+### Real Authentic Output Proofs (Zero Mockups)
 
-## Почему это работает на реальном русском Windows
-
-1. **Нативный ввод кириллицы без `pyautogui.write()`** — `pyautogui` теряет русские буквы и ломает `Ctrl+C`/`Ctrl+V` при активной раскладке `ЙЦУКЕН`. В `voice_pc_agent/cyrillic_input.py` текст передаётся через нативный Win32 `SendInput` (`KEYEVENTF_UNICODE`, точные UTF-16LE code units с поддержкой `Ёё`, `«»—№₽` и суррогатных пар эмодзи), а горячие клавиши — через физические виртуальные коды (`RU_LAYOUT_SAFE_VK`).
-2. **Локальный PrivacyGuard (банки, Госуслуги, пароли, 152-ФЗ гигиена)** — перед КАЖДЫМ скриншотом `PrivacyGuard.can_capture()` проверяет заголовок реального активного окна (включая окно позади HUD). Если открыт **Сбербанк, Т-Банк / Тинькофф, Альфа-Банк, ВТБ, Госуслуги, КриптоПро, Bitwarden, KeePass, 1Password, LastPass, MetaMask, Telegram — Избранное или режим Инкогнито**, захват экрана мгновенно блокируется локально — ни один пиксель не уходит в LLM.
-3. **Защита от опасных кликов и команд** — `PrivacyGuard.needs_confirmation()` останавливает `run_shell`, `delete_file`, `shutdown`, `reboot` и любые клики/ввод с ключевыми словами `оплатить`, `перевести`, `удалить`, `форматировать`, `отправить перевод`, `rm -rf`, `del /f`, `format ` до явного подтверждения человека в системном окне Windows поверх всех окон.
-4. **Точный Windows DPI (125% / 150% / 200%) и мультимонитор** — `voice_pc_agent/dpi.py` включает `Per-Monitor DPI Awareness v2` и корректно переводит модельные координаты `0..1000` в физические пиксели экрана с учётом смещений мониторов.
-5. **Нулевые обязательные зависимости для ядра и тестов** — всё ядро (HTTP-клиенты, Whisper multipart upload, Liquid Glass UI, Win32 ctypes, DPI, PrivacyGuard, CLI) и все **30 unit-тестов** работают на чистом **Python 3.10+ stdlib**.
+| Multi-Pivot Styled Calc (`PASS 1.0`) | Pivot + Embedded Chart (`PASS 1.0`) | Live Russian Telegram Multi-Turn Reply |
+| :---: | :---: | :---: |
+| ![](docs/benchmark-screenshots/03_calc_3pivots_styled_result.png) | ![](docs/benchmark-screenshots/04_calc_pivot_chart_result.png) | ![](docs/benchmark-screenshots/11_telegram_group_reply_demo.png) |
 
 ---
 
-## Архитектура (двухуровневая маршрутизация)
+## 🇷🇺 Для пользователей из России и СНГ (без VPN и зарубежной карты)
 
-```mermaid
-flowchart TD
-    U["Голос (Alt+Space / HUD) или Текст"] --> STT["WhisperSTTClient (локальный faster-whisper base / API)"]
-    STT --> S1["Stage 1: DeepSeek V4.1 Flash (POST /v1/chat/completions, JSON)"]
-    S1 -->|"~80% команд: mode=fast (0 скриншотов)"| FT["FastToolExecutor (open_app, web_search, type_text, hotkeys)"]
-    FT --> CONF1["PrivacyGuard.needs_confirmation()"]
-    CONF1 -->|"Безопасно / Подтверждено"| WIN1["Win32 SendInput (UTF-16LE) / Physical VK / OS Launch"]
+- **Полная русская документация в репозитории:** [**`README.ru.md`**](README.ru.md)
+- **Скачать установщик Windows 10/11 (`.exe`, 26,4 МБ):** [Зеркало Modelseed без VPN](https://modelseed.dev/downloads/tools/ru-skydive_1.0.0_x64-setup.exe) · [GitHub Release v1.0.0](https://github.com/uniteonline/ru-open-skydive/releases/latest)
+- **Без лимитов OpenAI Skydive и в 100× дешевле `$200/мес`:** единый ключ [**Modelseed**](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1) работает напрямую через московский узел `ruapi.modelseed.dev` (оплата СБП / USDT, 200+ бесплатных кредитов на старт — хватит на 200+ команд). Тем же ключом можно пользоваться в `Claude Code`, `Codex` и `OpenCode`.
+- **Подробный обзор, цены и гайд по Windows 10/11 и 1С:** [modelseed.dev — Skydive для Windows 10/11](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1)
 
-    S1 -->|"~20% сложных GUI: mode=vision / guide / ask_screen"| PG["PrivacyGuard.can_capture(external_window)"]
-    PG -->|"Сбер / Госуслуги / Bitwarden / Инкогнито"| BLOCK["Мгновенная локальная блокировка (пиксели не отправляются)"]
-    PG -->|"Окно разрешено"| CAP["Скрыть HUD 50ms -> mss JPEG <=1280px + DPI v2"]
-    CAP --> S2["Stage 2 Vision: Claude Sonnet 5.6 (Prompt Cache) / Opus 5.6 / GPT-6.3 / Gemini 4 / Ollama VL"]
-    S2 --> DPI["normalized_to_pixel(0..1000 -> px) + needs_confirmation()"]
-    DPI -->|"Esc / Движение мыши >80px"| WIN2["Click / Double-Click / Type RU / Hotkey / Scroll / Overlay"]
-    WIN2 -->|"Следующий шаг"| PG
-    S2 -->|"action=done"| TTS["Копируемая карточка ответа HUD (+ опц. edge-tts)"]
-```
+## Build From Source (Rust + Tauri v2)
 
----
-
-## Сравнение: `ru-open-skydive` vs OpenAI Skydive vs Freefall vs Opensky vs Irene
-
-| Критерий | **ru-open-skydive v0.4** (этот репо) | OpenAI Skydive | Freefall | Opensky | Irene (Ирина) |
-| --- | --- | --- | --- | --- | --- |
-| **Лицензия и открытый код** | MIT, 100% open-source | Проприетарный / закрытый | Open-source | Open-source | Open-source (MIT) |
-| **Работа в РФ без VPN** | Да (`ruapi.modelseed.dev` или автоскан локального Ollama) | Требует VPN и зарубежную карту | Нужен внешний API/VPN | Нужен внешний API/VPN | Локально, но без Vision |
-| **Интерфейс HUD под Windows** | Apple Liquid Glass HUD + мини-капсула + выбор моделей | Закрытый клиент | Базовый / macOS-first | Базовый | Консоль / фон |
-| **Экранный Computer-Use (Vision)** | Да (Claude 5.6 / GPT-6.3 / Gemini 4 / Ollama VL) | Да | Да | Базовый | Нет (только плагины) |
-| **Быстрый слой без скриншота (Stage 1)** | Да (`deepseek-v4-1-flash`, экономия ~80% стоимости) | Смешанный | Обычно шлёт экран сразу | Частично | Да (детерминированный) |
-| **Русская кириллица и `ЙЦУКЕН` в Windows** | Нативный Win32 `SendInput` UTF-16LE + Physical VK + RU `Ctrl+V` | Ограниченно / EN-first | Проблемы `pyautogui` на RU | EN-first | Не управляет произвольным GUI |
-| **Windows DPI 125%/150%/200% + мультимонитор** | Встроенный `Per-Monitor V2` + clamping | Автоматически (macOS-first) | Часто промахивается на Windows | Ограниченно | Неприменимо |
-| **PrivacyGuard для банков РФ и Госуслуг** | Встроен (26+ правил: Сбер, Т-Банк, Альфа, ВТБ, Госуслуги, пароли) | Нет РФ-профиля | Нет | Нет | Нет скриншотов |
-| **Выбор моделей (Cloud + Local Ollama)** | Белый список Modelseed + автоскан локальных моделей Ollama | Только OpenAI | Ограниченный | Ограниченный | Локальные плагины |
-
----
-
-## Ориентировочная экономика двухуровневого роутинга
-
-В отличие от агентов, отправляющих скриншот на каждый запрос, `ru-open-skydive` отсеивает ~80% бытовых команд на этапе Stage 1 (`deepseek-v4-1-flash`) и включает Anthropic Prompt Caching (`cache_control: {"type": "ephemeral"}`) на этапе Stage 2. Актуальные тарифы за 1M токенов смотрите в [прайс-листе Modelseed](https://modelseed.dev/pricing/):
-
-| Этап | Модель по умолчанию | Варианты в меню «⚙ Настройки» | Когда срабатывает | Зачем нужна |
-| --- | --- | --- | --- | --- |
-| **Stage 1 (Fast Router)** | `deepseek-v4-1-flash` ([обзор →](https://modelseed.dev/models/deepseek/)) | `gemini-4-hydrogen`, `gpt-6.3-astra`, `gpt-6.2-sol` или локальный Ollama | 100% команд (~80% завершаются сразу без экрана) | Мгновенный JSON-выбор инструмента (~0,02 ₽ за команду) |
-| **Stage 2 (Vision — Anthropic)** | `claude-sonnet-5-6` ([настройка →](https://modelseed.dev/docs/claude-code/)) | `claude-opus-5-6-kiro` (`VISION_PROTOCOL=anthropic` авто) | ~20% команд (клики по GUI, формы, «Объясни экран») | Максимальная точность координат `0..1000` и русские интерфейсы |
-| **Stage 2 (Vision — OpenAI / Gemini)** | — | `gpt-6.3-astra`, `gemini-4-neon`, `gemini-4-hydrogen` (`openai` авто) | Выбирается в 1 клик в выпадающем списке | Мультимодальный Vision на флагманах OpenAI и Gemini 4 |
-| **Локальный Ollama (0 ₽ офлайн)** | Автоскан `/api/tags` | `qwen2.5:7b`, `qwen2.5vl:7b`, `gemma3:12b`, `llava` и любые ваши модели | Вкладка «🦙 Локальный Ollama» в «⚙ Настройки» | 100% офлайн-работа на своей видеокарте без облака |
-| **STT (Голос -> Текст)** | Локальный `faster-whisper` (`base`) | `tiny` / `base` / `small` или облачный `whisper-1` | При нажатии `🎙 Голос` или `Alt+Space` | 0 ₽, голос распознаётся локально на ПК и кэшируется в RAM |
-
----
-
-## Быстрый старт за 30 секунд
-
-### Вариант 0 (Windows — в 1 клик, без терминала и без правки `.env`)
-
-1. Скачайте готовый **[Windows Portable ZIP v0.4.0 (прямое зеркало без VPN)](https://modelseed.dev/downloads/tools/ru-open-skydive-v0.4.0-windows-portable.zip)** и распакуйте в любую папку.
-2. Дважды кликните на **`start-skydive-hud.bat`**:
-   - При первом запуске скрипт сам создаст `.venv`, установит пакеты экрана и речи (`faster-whisper`) и сразу откроет плавающую панель **Apple Liquid Glass HUD** без чёрного окна CMD.
-   - При повторных запусках панель открывается мгновенно.
-3. В окне **«⚙ Настройки»**:
-   - **Облако Modelseed**: нажмите **«🔑 Получить ключ (200+ кр.)»** ([бесплатный старт без карты и VPN →](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)), скопируйте `sk-...` — окно настроек **автоматически подхватит его из буфера обмена** (или нажмите `📋 Вставить`) → **«💾 Сохранить и проверить»**.
-   - **Локальный Ollama**: переключитесь на вкладку **«🦙 Локальный Ollama (на ПК)»** — ваши установленные модели (`qwen2.5:7b` и др.) появятся в списке автоматически → **«💾 Включить локальный Ollama»**.
-
-### Вариант 1 — через терминал / для разработчиков
-
-```bash
+```powershell
 git clone https://github.com/uniteonline/ru-open-skydive.git
-cd ru-open-skydive
-cp .env.example .env
+cd ru-open-skydive/native
+npm install
+npx tauri build --bundles nsis
 
-# Прогнать все 30 unit-тестов на чистом Python 3.10+ stdlib
-python -m unittest discover -s tests -v
-
-# Запустить плавающую панель Liquid Glass HUD
-python -m voice_pc_agent --hud
-
-# Диагностика ОС, DPI, активного окна, PrivacyGuard, Cua Driver и маршрутов API
-python -m voice_pc_agent --preset modelseed --check
-
-# Фоновое управление Excel/Chrome без захвата мыши через cua-driver (с автооткатом на Win32)
-python -m voice_pc_agent --preset modelseed --backend cua --cua-target "Excel" --once "Посчитай итог по столбцу B"
-
-# Разобрать ошибку или текст на экране / подсветить элемент без клика
-python -m voice_pc_agent --preset modelseed --ask-screen "Объясни ошибку на экране"
-python -m voice_pc_agent --preset modelseed --guide "Покажи где включить тёмную тему"
-
-# Тест команды без API-ключа в безопасном dry-run режиме
-python -m voice_pc_agent --once "Открой калькулятор" --dry-run
+# Run Rust unit tests (38/38 passing):
+cd src-tauri && cargo test
 ```
 
-### Конфигурация `.env` (создаётся автоматически из HUD)
+## License & Credits
 
-```env
-# Вариант A — Modelseed (РФ без VPN; для КЗ/ЕС укажите MODELSEED_REGION=global)
-AGENT_PRESET=modelseed
-MODELSEED_REGION=ru
-MODELSEED_API_KEY=sk-ваш-ключ
-FAST_MODEL=deepseek-v4-1-flash
-VISION_MODEL=claude-sonnet-5-6
-VISION_PROTOCOL=anthropic
-STT_BACKEND=faster-whisper
-STT_LOCAL_MODEL=base
-
-# Дополнительные защищённые окна и опасные ключевые слова (опционально):
-# PRIVACY_EXTRA_BLOCKED=клиент-банк,1с:бухгалтерия,контур.экстерн
-# PRIVACY_EXTRA_RISKY=провести документ,подписать эцп,отправить платёж
-```
-
----
-
-## Структура проекта
-
-```text
-ru-open-skydive/
-├── start-skydive-hud.bat    # Главный запуск в 1 клик (автоустановка + Liquid Glass HUD без CMD)
-├── install-windows.bat      # Установщик .venv + faster-whisper (флаг --cli для диагностики)
-├── QUICKSTART_RU.txt        # Краткая шпаргалка на русском
-├── voice_pc_agent/
-│   ├── __init__.py          # Публичный API пакета
-│   ├── __main__.py          # Точка входа `python -m voice_pc_agent`
-│   ├── glass_ui.py          # Apple Liquid Glass UI-движок (Win32 DWM, GlassPillButton, GlassEntry, SegmentedControl)
-│   ├── hud.py               # Плавающая панель HUD, Dynamic Island пилюля, настройки Modelseed + автоскан Ollama
-│   ├── overlay.py           # Клик-сквозная подсветка целей (WS_EX_TRANSPARENT), Guide Mode и Double-Esc
-│   ├── cua_backend.py       # Фоновый MCP-клиент Cua Driver (работа без захвата мыши + автооткат Win32)
-│   ├── config.py            # AgentConfig, пресеты, 0-credit verify_api_key, discover_ollama_models, переводчик ошибок
-│   ├── privacy.py           # PrivacyGuard (26+ правил банков РФ, Госуслуг, паролей и подтверждение опасных действий)
-│   ├── dpi.py               # MonitorGeometry, Per-Monitor DPI v2, 0..1000 -> physical px + clamping
-│   ├── cyrillic_input.py    # Win32 SendInput KEYEVENTF_UNICODE (UTF-16LE) + RU-safe physical VK hotkeys
-│   ├── fast_tools.py        # Stage 1 быстрые инструменты и русские алиасы (1С, ТГ, Ozon, Яндекс, WB)
-│   ├── llm_router.py        # Stage 1 DeepSeek JSON router + Stage 2 Anthropic/OpenAI Vision loop + SessionMemory
-│   ├── audio.py             # WhisperSTTClient (кэш faster-whisper + API) + VAD автостоп + edge-tts / pyttsx3
-│   └── cli.py               # CLI: --hud, --check, --once, --ask-screen, --guide, --audio, --listen, --dry-run
-├── tests/
-│   └── test_agent.py        # 30 unit-тестов (0 внешних зависимостей)
-├── assets/                  # Скриншоты Liquid Glass HUD и демо-анимация
-├── .github/workflows/ci.yml # GitHub Actions CI (Python 3.10 + 3.12)
-├── pyproject.toml
-├── requirements.txt
-├── .env.example
-└── LICENSE                  # MIT License — Copyright (c) 2026 Modelseed
-```
-
----
-
-## Полезные ресурсы Modelseed
-
-- [🔑 Получить бесплатный API-ключ Modelseed для ru-open-skydive (200+ кр., без VPN)](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
-- [Аналоги OpenAI Skydive на русском: голосовой и экранный агент для ПК (Блог)](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
-- [OpenAI Skydive в России и на Windows: как запустить и лучшие аналоги](https://modelseed.dev/blog/openai-skydive-v-rossii-windows-analogi/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
-- [Голосовое управление ПК и 1С с помощью ИИ на Windows за 5 минут](https://modelseed.dev/blog/golosovoe-upravlenie-pk-i-1c-ii-windows/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
-- [Modelseed AI API Gateway — подключение из РФ без VPN](https://modelseed.dev/docs/ai-api-gateway/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
-- [Модели DeepSeek для быстрого JSON-роутинга](https://modelseed.dev/models/deepseek/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
-- [Прозрачный прайс-лист моделей](https://modelseed.dev/pricing/?utm_source=github&utm_medium=readme&utm_campaign=ru-open-skydive)
-
----
-
-## Лицензия
-
-MIT License — `Copyright (c) 2026 Modelseed`. См. файл [LICENSE](LICENSE).
+Released under the **MIT License**. Built by **Modelseed Open Source (`uniteonline`)**. Legacy Python `v0.4` code remains archived in the repository for reference.

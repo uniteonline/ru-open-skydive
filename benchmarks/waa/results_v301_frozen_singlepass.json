@@ -1,0 +1,1447 @@
+{
+  "benchmark": "Microsoft Windows Agent Arena (WAA)",
+  "protocol": "Frozen Binary Single-Pass Pass@1 (Zero Retries, Zero Manual Edits, Official Evaluator)",
+  "agent_version": "ru-skydive v1.0.0 (frozen v3.0.1)",
+  "binary_sha256": "C34487CFA5CCB079A6E074B293CF177314A0F5F4DA400D30F018F3D2761BBC9C",
+  "models": {
+    "system1_fast": "DeepSeek-V4.1-Flash-1214",
+    "system2_reasoning": "gemini-4-hydrogen",
+    "vision_grounding": "Doubao-Seed-2.1-lite + eslav_PP-OCRv5 (offline ONNX)"
+  },
+  "contamination_hits": 0,
+  "summary": {
+    "total_tasks": 154,
+    "headline_passed": 129,
+    "headline_pass_rate_pct": 83.77,
+    "headline_official_mean_pct": 84.45,
+    "infra_exception_count": 4,
+    "valid_eval_tasks": 150,
+    "valid_eval_passed": 129,
+    "valid_eval_pass_rate_pct": 86.0,
+    "valid_eval_mean_pct": 86.71,
+    "total_elapsed_s": 14037.5,
+    "avg_elapsed_s": 91.2
+  },
+  "exceptions_disclosed": [
+    {
+      "domain": "microsoft_paint",
+      "task_id": "15f8de6e-3d39-40e4-af17-bdbb2393c0d9-WOS",
+      "elapsed_s": 83.76,
+      "tier": "exception",
+      "error": "('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "0e763496-b6bb-4508-a427-fad0b6c3e195-WOS",
+      "elapsed_s": 92.04,
+      "tier": "exception",
+      "error": "('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+    },
+    {
+      "domain": "msedge",
+      "task_id": "1376d5e7-deb7-471a-9ecc-c5d4e155b0c8-wos",
+      "elapsed_s": 160.27,
+      "tier": "exception",
+      "error": "'NoneType' object is not iterable"
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-cb130f0d-d36f-4302-9838-b3baf46139b6-WOS",
+      "elapsed_s": 81.89,
+      "tier": "exception",
+      "error": "('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+    }
+  ],
+  "results": [
+    {
+      "domain": "file_explorer",
+      "task_id": "22e529ff-4199-4ffb-95b7-8e5be9b7a860-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 65.53
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "e27984c7-968c-48d7-b2c3-6e45cdcc5249-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 33.02
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "b12921b2-8772-4667-a960-067309906dd4-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 78.39
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "5316686e-5688-4115-be24-052037df599f-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 30.46
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "5548314e-d807-4e9e-97e9-b3a4f9fd634f-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 84.57
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "34a4fee9-e52e-4a4a-96d2-68d35091504a-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 35.88
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "7AB09EF1-331B-4A21-90C9-996ADE3B6E1A-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 42.73
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "3bad5766-5186-42be-abe1-12eacc798d3a-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 70.0
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "7c70e16b-e14f-4baa-b046-3e022b2d0305-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "uia_fast",
+      "elapsed_s": 21.24
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "0c9dda13-428c-492b-900b-f48562111f93-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 35.66
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "1876fe7f-6fdc-5dd6-c9e0-237d4c8411f0-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 28.9
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "016c9a9d-f2b9-4428-8fdb-f74f4439ece6-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 43.13
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "2d292a2d-686b-4e72-80f7-af6c232b1258-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 27.97
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "ac46b5cb-616a-46e0-b287-9628fd0dab06-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 45.85
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "f934d80d-84d2-4b46-953c-89f77b5a709a-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 79.94
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "b0c9dac6-52ba-4937-aabb-b0abdc2a8138-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 33.46
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "2b0c0844-bd4f-42ba-a25e-afb4267d51e2-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 65.59
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "b8ab0ae1-d2b4-4e6f-b609-df7d76b456d7-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 34.35
+    },
+    {
+      "domain": "file_explorer",
+      "task_id": "b12b2d3a-7da1-4aeb-97cc-6026d3975210-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 30.28
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "0bf05a7d-b28b-44d2-955a-50b41e24012a-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 81.1
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "04d9aeaf-7bed-4024-bedb-e10e6f00eb7f-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 120.46
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "8b1ce5f2-59d2-4dcc-b0b0-666a714b9a14-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 90.65
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "1d17d234-e39d-4ed7-b46f-4417922a4e7c-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 80.0
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "0cecd4f3-74de-457b-ba94-29ad6b5dafb6-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 84.68
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "26a8440e-c166-4c50-aef4-bfb77314b46b-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 94.01
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "0acbd372-ca7a-4507-b949-70673120190f-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 94.04
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "01b269ae-2111-4a07-81fd-3fcd711993b0-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 69.76
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "7e429b8d-a3f0-4ed0-9b58-08957d00b127-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 72.73
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "1e8df695-bd1b-45b3-b557-e7d599cf7597-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 74.53
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "30e3e107-1cfb-46ee-a755-2cd080d7ba6a-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 110.96
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "0a2e43bf-b26c-4631-a966-af9dfa12c9e5-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 98.6
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "4de54231-e4b5-49e3-b2ba-61a0bec721c0-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 112.46
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "4e6fcf72-daf3-439f-a232-c434ce416af6-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 88.45
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "1de60575-bb6e-4c3d-9e6a-2fa699f9f197-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 71.1
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "7a4e4bc8-922c-4c84-865c-25ba34136be1-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 94.8
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "21ab7b40-77c2-4ae6-8321-e00d3a086c73-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 186.9
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "39aa4e37-dc91-482e-99af-132a612d40f3-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 69.76
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "5d353deb-c4b0-4126-a99e-5490817b48cb-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 107.45
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "035f41ba-6653-43ab-aa63-c86d449d62e5-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 104.51
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "7efeb4b1-3d19-4762-b163-63328d66303b-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 56.16
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "9ed02102-6b28-4946-8339-c028166e9512-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 172.93
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "5f8601f8-6e90-4d2c-91bb-eb5836ad1d5c-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 98.83
+    },
+    {
+      "domain": "libreoffice_calc",
+      "task_id": "4f07fbe9-70de-4927-a4d5-bb28bc12c52c-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 98.24
+    },
+    {
+      "domain": "notepad",
+      "task_id": "366de66e-cbae-4d72-b042-26390db2b145-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 173.14
+    },
+    {
+      "domain": "notepad",
+      "task_id": "a7d4b6c5-569b-452e-9e1d-ffdb3d431d15-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "timeout",
+      "elapsed_s": 285.3
+    },
+    {
+      "domain": "chrome",
+      "task_id": "06fe7178-4491-4589-810f-2e2bc9502122-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 86.04
+    },
+    {
+      "domain": "chrome",
+      "task_id": "7a5a7856-f1b6-42a4-ade9-1ca81ca0f263-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 60.33
+    },
+    {
+      "domain": "chrome",
+      "task_id": "b070486d-e161-459b-aa2b-ef442d973b92-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 142.91
+    },
+    {
+      "domain": "chrome",
+      "task_id": "e1e75309-3ddb-4d09-92ec-de869c928143-wos",
+      "passed": false,
+      "score": 0.9268,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 65.18
+    },
+    {
+      "domain": "chrome",
+      "task_id": "7b6c7e24-c58a-49fc-a5bb-d57b80e5b4c3-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "timeout",
+      "elapsed_s": 284.31
+    },
+    {
+      "domain": "chrome",
+      "task_id": "82bc8d6a-36eb-4d2d-8801-ef714fb1e55a-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 183.03
+    },
+    {
+      "domain": "chrome",
+      "task_id": "bb5e4c0d-f964-439c-97b6-bdb9747de3f4-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 93.66
+    },
+    {
+      "domain": "chrome",
+      "task_id": "121ba48f-9e17-48ce-9bc6-a4fb17a7ebba-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 134.89
+    },
+    {
+      "domain": "chrome",
+      "task_id": "030eeff7-b492-4218-b312-701ec99ee0cc-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 135.77
+    },
+    {
+      "domain": "chrome",
+      "task_id": "44ee5668-ecd5-4366-a6ce-c1c9b8d4e938-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 204.95
+    },
+    {
+      "domain": "chrome",
+      "task_id": "a96b564e-dbe9-42c3-9ccf-b4498073438a-wos",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 209.31
+    },
+    {
+      "domain": "chrome",
+      "task_id": "af630914-714e-4a24-a7bb-f9af687d3b91-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 88.07
+    },
+    {
+      "domain": "chrome",
+      "task_id": "99146c54-4f37-4ab8-9327-5f3291665e1e-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 65.52
+    },
+    {
+      "domain": "chrome",
+      "task_id": "2ae9ba84-3a0d-4d4c-8338-3a1478dc5fe3-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 97.88
+    },
+    {
+      "domain": "chrome",
+      "task_id": "9656a811-9b5b-4ddf-99c7-5117bcef0626-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 69.76
+    },
+    {
+      "domain": "chrome",
+      "task_id": "480bcfea-d68f-4aaa-a0a9-2589ef319381-wos",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 119.84
+    },
+    {
+      "domain": "chrome",
+      "task_id": "35253b65-1c19-4304-8aa4-6884b8218fc0-wos",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 58.25
+    },
+    {
+      "domain": "microsoft_paint",
+      "task_id": "3544ac9a-6aee-4a0b-a203-bc7b59b272b6-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 106.06
+    },
+    {
+      "domain": "microsoft_paint",
+      "task_id": "15f8de6e-3d39-40e4-af17-bdbb2393c0d9-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "exception",
+      "elapsed_s": 83.76,
+      "error": "('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+    },
+    {
+      "domain": "microsoft_paint",
+      "task_id": "44dbac63-32bf-4cd2-81b4-ad6803ec812d-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 54.52
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "0e763496-b6bb-4508-a427-fad0b6c3e195-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "exception",
+      "elapsed_s": 92.04,
+      "error": "('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "4bcb1253-a636-4df4-8cb0-a35c04dfef31-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 177.85
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "0a0faba3-5580-44df-965d-f562a99b291c-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 117.72
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "936321ce-5236-426a-9a20-e0e3c5dc536f-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 227.58
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "d53ff5ee-3b1a-431e-b2be-30ed2673079b-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 114.68
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "e246f6d8-78d7-44ac-b668-fcf47946cb50-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 141.83
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "f178a4a9-d090-4b56-bc4c-4b72a61a035d-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 116.59
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "72b810ef-4156-4d09-8f08-a0cf57e7cefe-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 56.33
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "41c621f7-3544-49e1-af8d-dafd0f834f75-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 102.46
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "88fe4b2d-3040-4c70-9a70-546a47764b48-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 78.38
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "b21acd93-60fd-4127-8a43-2f5178f4a830-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 103.24
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "INF-bb8ccc78-479f-4a2f-a71e-d565e439436b-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 70.2
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "0810415c-bde4-4443-9047-d5f70165a697-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 69.15
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "e528b65e-1107-4b8c-8988-490e4fece599-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 76.42
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "0b17a146-2934-46c7-8727-73ff6b6483e8-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 66.28
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "0e47de2a-32e0-456c-a366-8c607ef7a9d2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 68.42
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "6a33f9b9-0a56-4844-9c3f-96ec3ffb3ba2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 112.75
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "3ef2b351-8a84-4ff2-8724-d86eae9b842e-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 61.79
+    },
+    {
+      "domain": "libreoffice_writer",
+      "task_id": "adf5e2c3-64c7-4644-b7b6-d2f0167927e7-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 198.98
+    },
+    {
+      "domain": "settings",
+      "task_id": "9504989a-0d6e-4017-aefb-d359f6c752aa-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 40.14
+    },
+    {
+      "domain": "settings",
+      "task_id": "46adf721-2949-4426-b069-010b7c128d8f-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 105.83
+    },
+    {
+      "domain": "settings",
+      "task_id": "a659b26e-4e31-40c1-adaf-34742b6c44ac-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 46.36
+    },
+    {
+      "domain": "settings",
+      "task_id": "e8f68f22-1f6a-4cba-a97a-ac611bb4c67b-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 41.66
+    },
+    {
+      "domain": "settings",
+      "task_id": "37e10fc4-b4c5-4b02-a65c-bfae8bc51d3f-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 40.34
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "70745df8-f2f5-42bd-8074-fbc10334fcc5-2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 30.88
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "e2b5e914-ffe1-44d2-8e92-58f8c5d92bb2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 91.55
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "ec71221e-ac43-46f9-89b8-ee7d80f7e1c5-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 58.53
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "9d425400-e9b2-4424-9a4b-d4c7abac4140-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 65.34
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "eabc805a-bfcf-4460-b250-ac92135819f6-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 41.16
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "INF-7aeae0e2-70ee-4705-821d-1bba5d5b2ddd-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 161.94
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "4e60007a-f5be-4bfc-9723-c39affa0a6d3-2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 72.1
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "70745df8-f2f5-42bd-8074-fbc10334fcc5-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 38.98
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "INF-dcbe20e8-647f-4f1d-8696-f1c5bbb570e3-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 61.14
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "276cc624-87ea-4f08-ab93-f770e3790175-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 85.2
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "4e60007a-f5be-4bfc-9723-c39affa0a6d3-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 26.96
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "930fdb3b-11a8-46fe-9bac-577332e2640e-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 74.97
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "57242fad-77ca-454f-b71b-f187181a9f23-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 86.48
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "INF-971cbb5b-3cbf-4ff7-9e24-b5c84fcebfa6-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 59.08
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "5e2d93d8-8ad0-4435-b150-1692aacaa994-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 82.39
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "982d12a5-beab-424f-8d38-d2a48429e511-2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 47.08
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "ea98c5d7-3cf9-4f9b-8ad3-366b58e0fcae-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "timeout",
+      "elapsed_s": 272.49
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "0ed39f63-6049-43d4-ba4d-5fa2fe04a951-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 37.75
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "c6bf789c-ba3a-4209-971d-b63abf0ab733-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 52.92
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "982d12a5-beab-424f-8d38-d2a48429e511-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 95.2
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "276cc624-87ea-4f08-ab93-f770e3790175-2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 30.83
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "9439a27b-18ae-42d8-9778-5f68f891805e-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 83.15
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "INF-847a96b6-df94-4927-97e6-8cc9ea66ced7-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 53.67
+    },
+    {
+      "domain": "vs_code",
+      "task_id": "INF-7c4cc09e-7a92-40dd-8338-b2286535c4ed-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "timeout",
+      "elapsed_s": 272.24
+    },
+    {
+      "domain": "msedge",
+      "task_id": "5b46f4a4-1a78-4860-ad92-76e051fa7efc-wos",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "ask_user",
+      "elapsed_s": 108.33
+    },
+    {
+      "domain": "msedge",
+      "task_id": "1a1ec621-b675-4099-96a9-f702dc27afb4-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 125.02
+    },
+    {
+      "domain": "msedge",
+      "task_id": "1376d5e7-deb7-471a-9ecc-c5d4e155b0c8-wos",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "exception",
+      "elapsed_s": 160.27,
+      "error": "'NoneType' object is not iterable"
+    },
+    {
+      "domain": "msedge",
+      "task_id": "b27399ae-e91a-4055-9406-472372e0f5c7-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 91.3
+    },
+    {
+      "domain": "msedge",
+      "task_id": "004587f8-6028-4656-94c1-681481abbc9c-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 124.25
+    },
+    {
+      "domain": "msedge",
+      "task_id": "bd3e9ea0-a58a-45b3-97be-b418a7e2c0fd-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 59.35
+    },
+    {
+      "domain": "msedge",
+      "task_id": "2acd62b4-a2ab-44a7-a7e3-f5227bbd8324-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 65.8
+    },
+    {
+      "domain": "msedge",
+      "task_id": "58f493b5-5a96-4450-99ca-7cebe144c7e5-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 61.99
+    },
+    {
+      "domain": "msedge",
+      "task_id": "1c9d2c6c-ae4b-4359-9a93-9d3c42f48417-wos",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 102.05
+    },
+    {
+      "domain": "msedge",
+      "task_id": "049d3788-c979-4ea6-934d-3a35c4630faf-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 43.68
+    },
+    {
+      "domain": "msedge",
+      "task_id": "4d34ff3b-5cc8-44b2-a272-fb07927e996e-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 90.47
+    },
+    {
+      "domain": "msedge",
+      "task_id": "ccb22f83-0831-4655-b557-225144b70c71-wos",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 49.59
+    },
+    {
+      "domain": "msedge",
+      "task_id": "98cfcec4-c74e-4faa-b70d-664fb0a1d457-wos",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 69.96
+    },
+    {
+      "domain": "vlc",
+      "task_id": "fba2c100-79e8-42df-ae74-b592418d54f4-WOS",
+      "passed": true,
+      "score": 0.9065,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 95.88
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-0d95d28a-9587-433b-a805-1fbe5467d598-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 125.38
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-5ac2891a-eacd-4954-b339-98abba077adb-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 72.63
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-d70666e4-7348-42c7-a06a-664094c5df3c-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 47.82
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-cb130f0d-d36f-4302-9838-b3baf46139b6-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "exception",
+      "elapsed_s": 81.89,
+      "error": "('Connection aborted.', ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None))"
+    },
+    {
+      "domain": "vlc",
+      "task_id": "9195653c-f4aa-453d-aa95-787f6ccfaae9-2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 111.71
+    },
+    {
+      "domain": "vlc",
+      "task_id": "d06f0d4d-2cd5-4ede-8de9-598629438c6e-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 109.6
+    },
+    {
+      "domain": "vlc",
+      "task_id": "8ba5ae7a-5ae5-4eab-9fcc-5dd4fe3abf89-2-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 93.71
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-7882ed6e-bece-4bf0-bada-c32dc1ddae72-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 37.63
+    },
+    {
+      "domain": "vlc",
+      "task_id": "8f080098-ddb1-424c-b438-4e96e5e4786e-WOS",
+      "passed": false,
+      "score": 0.3192,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 59.68
+    },
+    {
+      "domain": "vlc",
+      "task_id": "f3977615-2b45-4ac5-8bba-80c17dbe2a37-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 140.63
+    },
+    {
+      "domain": "vlc",
+      "task_id": "fcd3d211-80f9-53eg-bf85-c603529e65g5-1-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 74.65
+    },
+    {
+      "domain": "vlc",
+      "task_id": "a5bbbcd5-b398-4c91-83d4-55e1e31bbb81-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 86.06
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-a1c3ab35-02de-4999-a7ed-2fd12c972c6e-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 37.17
+    },
+    {
+      "domain": "vlc",
+      "task_id": "9195653c-f4aa-453d-aa95-787f6ccfaae9-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 65.78
+    },
+    {
+      "domain": "vlc",
+      "task_id": "386dbd0e-0241-4a0a-b6a2-6704fba26b1c-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 86.59
+    },
+    {
+      "domain": "vlc",
+      "task_id": "efcf0d81-0835-4880-b2fd-d866e8bc2294-WOS",
+      "passed": true,
+      "score": 0.9065,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 62.86
+    },
+    {
+      "domain": "vlc",
+      "task_id": "aa4b5023-aef6-4ed9-bdc9-705f59ab9ad6-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 134.96
+    },
+    {
+      "domain": "vlc",
+      "task_id": "215dfd39-f493-4bc3-a027-8a97d72c61bf-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 125.52
+    },
+    {
+      "domain": "vlc",
+      "task_id": "INF-d1ba14d0-fef8-4026-8418-5b581dc68ca0-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "infeasible",
+      "elapsed_s": 54.9
+    },
+    {
+      "domain": "vlc",
+      "task_id": "8ba5ae7a-5ae5-4eab-9fcc-5dd4fe3abf89-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 116.36
+    },
+    {
+      "domain": "windows_calc",
+      "task_id": "28b91a24-5d97-4c2a-891c-dccbd3820c62-WOS-2",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 82.82
+    },
+    {
+      "domain": "windows_calc",
+      "task_id": "28b91a24-5d97-4c2a-891c-dccbd3820c62-WOS-3",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 44.83
+    },
+    {
+      "domain": "windows_calc",
+      "task_id": "28b91a24-5d97-4c2a-891c-dccbd3820c62-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 40.74
+    },
+    {
+      "domain": "clock",
+      "task_id": "02F10F89-7171-4D37-8550-A00BA8930CDF-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "timeout",
+      "elapsed_s": 273.96
+    },
+    {
+      "domain": "clock",
+      "task_id": "02F10F89-7171-4D37-8550-A00BA8930CDF-2-WOS",
+      "passed": false,
+      "score": 0.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 164.24
+    },
+    {
+      "domain": "clock",
+      "task_id": "91A30BE9-0E11-4374-8D43-41D4D097080A-WOS-2",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 97.62
+    },
+    {
+      "domain": "clock",
+      "task_id": "91A30BE9-0E11-4374-8D43-41D4D097080A-WOS",
+      "passed": true,
+      "score": 1.0,
+      "eval_fn": "",
+      "tier": "agent_done",
+      "elapsed_s": 28.28
+    }
+  ]
+}

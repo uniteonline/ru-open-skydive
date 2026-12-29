@@ -18,3 +18,9 @@ logs/
 *.mp3
 *.ogg
 *.log
+native/node_modules/
+native/dist/
+native/src-tauri/target/
+native/src-tauri/binaries/*.exe
+native/src-tauri/resources/ocr/*.onnx
+docs/benchmark-screenshots/live/

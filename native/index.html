@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ru-skydive HUD</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="hud-shell" class="hud-shell">
+      <!-- ==================== DYNAMIC ISLAND COMPACT PILL ==================== -->
+      <div id="mini-island" class="mini-island hidden" data-drag="true">
+        <span id="mini-dot" class="status-dot safe"></span>
+        <span class="mini-brand">ru-skydive</span>
+        <span id="mini-privacy" class="mini-pill safe" title="152-ФЗ защита активна">152-ФЗ</span>
+        <button id="mini-mic-btn" class="icon-pill mini-mic" aria-label="Голосовая команда" title="Голосовая команда (Alt+Space)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        </button>
+        <button id="mini-expand-btn" class="icon-pill" aria-label="Развернуть HUD" title="Развернуть HUD">⤢</button>
+      </div>
+
+      <!-- ==================== FULL MINIMAL HUD ==================== -->
+      <div id="full-hud" class="full-hud">
+        <!-- Row 1: Draggable Top Bar -->
+        <header id="hud-header" class="hud-header" data-drag="true">
+          <div class="header-left" data-drag="true">
+            <div class="brand-chip" data-drag="true">
+              <span class="brand-name">ru-skydive</span>
+              <span id="version-tag" class="version-tag">1.0</span>
+            </div>
+
+            <div id="privacy-pill" class="meta-pill safe" title="152-ФЗ PrivacyGuard активен">
+              <span class="pill-dot"></span>
+              <span id="privacy-text">152-ФЗ</span>
+            </div>
+
+            <div id="window-pill" class="window-pill" title="Активное окно Windows" data-drag="true">
+              <span id="window-text">Рабочий стол</span>
+            </div>
+          </div>
+
+          <div class="header-right">
+            <button id="update-pill-btn" class="meta-pill update hidden" aria-label="Доступно обновление" title="Доступна новая версия ru-skydive">
+              <span id="update-pill-text">Обновить</span>
+            </button>
+
+            <button id="credits-btn" class="meta-pill credits" title="Аккаунт Modelseed / Свой API / Ollama">
+              <span id="credits-text">Войти · 200 кр.</span>
+            </button>
+
+            <button id="topup-btn" class="meta-pill topup" title="Пополнить баланс Modelseed (СБП / Bybit Pay / USDT)">
+              <span>Пополнить</span>
+            </button>
+
+            <button id="bg-mode-btn" class="meta-pill bg-mode" aria-label="Фоновый режим" aria-pressed="false" title="Фоновый режим (по умолч. выкл.): при включении ИИ не перехватывает мышь, клавиатуру и фокус окон">
+              <span class="bg-dot"></span>
+              <span id="bg-mode-text">Фон · Выкл</span>
+            </button>
+
+            <button id="backend-btn" class="meta-pill engine cua" aria-label="Переключить движок" title="Движок: CUA v0.87 + UIA / Фон CUA / Win32">
+              <span id="backend-text">CUA+UIA</span>
+            </button>
+
+            <button id="mode-btn" class="meta-pill mode" aria-label="Переключить режим" title="Режим: Авто / Показать на экране / Объяснить экран">
+              <span id="mode-text">Авто</span>
+            </button>
+
+            <button id="settings-btn" class="icon-btn" aria-label="Настройки" title="Настройки (Modelseed, Свой API, Ollama, голос, обновления)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            </button>
+            <button id="collapse-btn" class="icon-btn" aria-label="Свернуть в Dynamic Island" title="Свернуть в Dynamic Island">—</button>
+            <button id="quit-btn" class="icon-btn danger" aria-label="Выход" title="Выход">✕</button>
+          </div>
+        </header>
+
+        <!-- Row 2: Spotlight Command Bar + Live 60fps Voice Waveform -->
+        <section class="command-row">
+          <button id="mic-btn" class="mic-btn" aria-label="Голос" title="Нажмите для голосовой команды или удерживайте Alt+Space (0 мс PTT)">
+            <svg class="mic-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            <span id="mic-label" class="mic-label">Голос</span>
+            <canvas id="wave-canvas" class="wave-canvas hidden" width="66" height="22"></canvas>
+          </button>
+
+          <div class="input-wrap">
+            <input
+              id="cmd-input"
+              class="cmd-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Скажите (Alt+Space) или введите команду…"
+            />
+            <span id="live-status-chip" class="live-status-chip hidden">Выполняю…</span>
+          </div>
+
+          <button id="run-btn" class="run-btn" title="Выполнить (Enter)">
+            <span id="run-btn-icon">▶</span>
+            <span id="run-btn-text">Пуск</span>
+          </button>
+        </section>
+
+        <!-- Live AI Thinking & Running Strip -->
+        <div id="ai-activity-bar" class="ai-activity-bar hidden">
+          <div class="ai-activity-row">
+            <span class="ai-orb" aria-hidden="true"></span>
+            <span id="ai-activity-text" class="ai-activity-text">ИИ анализирует задачу…</span>
+            <span id="ai-activity-timer" class="ai-activity-timer">0.0 с</span>
+          </div>
+          <div class="ai-progress-track">
+            <div class="ai-progress-bar"></div>
+          </div>
+        </div>
+
+        <!-- Row 3: Quick Actions & Macros -->
+        <footer class="chips-row">
+          <div class="chips-group">
+            <button class="quick-chip" data-cmd="Создай отчёт о продажах за декабрь 2026: Москва 1250000 руб (42 сделки), Санкт-Петербург 890000 руб (31 сделка), Казань 540000 руб (19 сделок), Екатеринбург 410000 руб (15 сделок). Посчитай итоги и средний чек.">
+              Отчёт Excel
+            </button>
+            <button class="quick-chip" data-cmd="Создай коммерческое предложение в Word (.docx) для ООО «Вектор» на внедрение ИИ-ассистента с 3 тарифами">
+              КП в Word
+            </button>
+            <button class="quick-chip" data-mode="ask_screen" data-cmd="Объясни содержимое или ошибку на текущем экране и напиши конкретные шаги по-русски">
+              Объяснить экран
+            </button>
+            <button class="quick-chip" data-cmd="Помоги написать сообщение в Telegram">
+              Telegram
+            </button>
+          </div>
+
+          <div class="chips-right">
+            <button id="workflows-btn" class="macro-btn" title="Сохранённые 0-токен макросы">
+              Макросы <span id="workflows-count" class="count-badge">0</span>
+            </button>
+            <span class="hotkey-hint">Alt+Space · Esc</span>
+          </div>
+        </footer>
+
+        <!-- ==================== DRAWER: UPDATE NOTIFICATION PROMPT ==================== -->
+        <section id="update-drawer" class="drawer update-drawer hidden">
+          <div class="update-card">
+            <div class="update-card-top">
+              <div>
+                <div id="update-title" class="update-title">Доступна новая версия ru-skydive</div>
+                <div id="update-notes" class="update-notes">Улучшения скорости, голосового управления и поддержки моделей.</div>
+              </div>
+              <button id="close-update-btn" class="icon-btn xs" aria-label="Скрыть обновление" title="Позже">✕</button>
+            </div>
+            <div class="update-actions">
+              <button id="download-update-btn" class="btn-lime sm" type="button">Скачать обновление</button>
+              <button id="later-update-btn" class="btn-ghost sm" type="button">Позже</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== DRAWER: CONVERSATIONAL RESULT CARD ==================== -->
+        <section id="result-drawer" class="drawer result-drawer hidden">
+          <div class="drawer-head">
+            <div class="result-badges">
+              <span id="result-tier-badge" class="tier-badge">0 мс</span>
+              <span id="result-breakdown" class="result-breakdown"></span>
+            </div>
+            <div class="result-actions">
+              <button id="clear-chat-btn" class="mini-action" title="Начать новый диалог с ИИ">Новый</button>
+              <button id="save-macro-toggle-btn" class="mini-action hidden" title="Сохранить как локальный 0-токен макрос">
+                В макрос
+              </button>
+              <button id="copy-reply-btn" class="mini-action" title="Скопировать последний ответ">Копировать</button>
+              <button id="close-result-btn" class="icon-btn xs" aria-label="Скрыть диалог" title="Скрыть">✕</button>
+            </div>
+          </div>
+
+          <div id="chat-thread" class="chat-thread"></div>
+          <div id="result-cta-bar" class="result-cta-bar hidden"></div>
+
+          <div id="save-macro-bar" class="inline-save-bar hidden">
+            <input
+              id="macro-name-input"
+              class="glass-input sm"
+              type="text"
+              placeholder="Название макроса (например: утренний отчёт)"
+            />
+            <button id="confirm-save-macro-btn" class="btn-lime sm">Сохранить</button>
+            <button id="cancel-save-macro-btn" class="btn-ghost sm">Отмена</button>
+          </div>
+        </section>
+
+        <!-- ==================== DRAWER: SAVED WORKFLOWS (0 TOKENS) ==================== -->
+        <section id="workflows-drawer" class="drawer workflows-drawer hidden">
+          <div class="drawer-head">
+            <div class="drawer-title">Локальные макросы <span class="muted">(0 токенов · мгновенный запуск)</span></div>
+            <button id="close-workflows-btn" class="icon-btn xs" aria-label="Закрыть макросы" title="Закрыть">✕</button>
+          </div>
+          <div id="workflows-list" class="workflows-list"></div>
+        </section>
+
+        <!-- ==================== DRAWER: SETTINGS (4 MULTI-MODEL TABS) ==================== -->
+        <section id="settings-drawer" class="drawer settings-drawer hidden">
+          <div class="drawer-head">
+            <div class="segmented-tabs" role="tablist">
+              <button class="seg-tab active" data-tab="cloud">Modelseed</button>
+              <button class="seg-tab" data-tab="custom">Свой API</button>
+              <button class="seg-tab" data-tab="ollama">Ollama (0 ₽)</button>
+              <button class="seg-tab" data-tab="engine">Голос и Движок</button>
+            </div>
+            <button id="close-settings-btn" class="icon-btn xs" aria-label="Закрыть настройки" title="Закрыть">✕</button>
+          </div>
+
+          <!-- TAB 1: Modelseed Cloud -->
+          <div id="tab-cloud" class="tab-panel">
+            <div class="oauth-hero">
+              <div class="oauth-copy">
+                <div class="oauth-title">Modelseed без VPN · 41 модель на 1 ключе · СБП / USDT</div>
+                <div id="oauth-sub" class="oauth-sub">200+ бесплатных кредитов · DeepSeek V4.1, Doubao 2.1 Vision, Claude, Gemini, GPT</div>
+              </div>
+              <div class="oauth-btns">
+                <button id="oauth-login-btn" class="btn-lime">Войти в 1 клик</button>
+                <button id="oauth-cancel-btn" class="btn-ghost hidden">Отмена</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label class="field span-2">
+                <span>API-ключ Modelseed (<code>sk-...</code>)</span>
+                <div class="key-row">
+                  <input id="cfg-api-key" class="glass-input" type="password" placeholder="sk-..." />
+                  <button id="toggle-key-vis" class="btn-ghost sm" type="button">Показать</button>
+                  <button id="verify-key-btn" class="btn-ghost sm" type="button">Тест</button>
+                </div>
+              </label>
+
+              <label class="field">
+                <span>Сервер / Маршрут</span>
+                <select id="cfg-region" class="glass-select">
+                  <option value="ru">РФ без VPN (ruapi.modelseed.dev)</option>
+                  <option value="global">Global (api.modelseed.dev)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Быстрая модель (UIA + OCR)</span>
+                <select id="cfg-fast-model" class="glass-select"></select>
+              </label>
+
+              <label class="field span-2">
+                <span>Vision-модель (Экран · Doubao 2.1 Lite по умолч.)</span>
+                <select id="cfg-vision-model" class="glass-select"></select>
+              </label>
+            </div>
+
+            <div id="cloud-feedback" class="feedback-line hidden"></div>
+
+            <div class="drawer-footer">
+              <button id="open-wallet-btn" class="btn-ghost sm" type="button">Пополнить (СБП / USDT)</button>
+              <button id="save-cloud-btn" class="btn-lime sm" type="button">Сохранить и включить Modelseed</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: Custom OpenAI-Compatible BYOK Provider -->
+          <div id="tab-custom" class="tab-panel hidden">
+            <div class="preset-row">
+              <span class="muted small">Пресеты:</span>
+              <button class="preset-pill" data-url="https://openrouter.ai/api" data-fast="deepseek/deepseek-chat" data-vision="anthropic/claude-sonnet-4" type="button">OpenRouter</button>
+              <button class="preset-pill" data-url="https://api.deepseek.com" data-fast="deepseek-chat" data-vision="deepseek-chat" type="button">DeepSeek API</button>
+              <button class="preset-pill" data-url="https://api.openai.com" data-fast="gpt-4o-mini" data-vision="gpt-4o" type="button">OpenAI</button>
+              <button class="preset-pill" data-url="http://127.0.0.1:8000" data-fast="default" data-vision="default" type="button">Локальный Proxy</button>
+            </div>
+
+            <div class="form-grid">
+              <label class="field span-2">
+                <span>Base URL (OpenAI-совместимый API, без <code>/v1/chat/completions</code>)</span>
+                <input id="cfg-custom-url" class="glass-input" type="text" placeholder="https://openrouter.ai/api" />
+              </label>
+
+              <label class="field span-2">
+                <span>API-ключ провайдера</span>
+                <div class="key-row">
+                  <input id="cfg-custom-key" class="glass-input" type="password" placeholder="sk-or-... / sk-..." />
+                  <button id="verify-custom-btn" class="btn-ghost sm" type="button">Тест + модели</button>
+                </div>
+              </label>
+
+              <label class="field">
+                <span>Быстрая модель (Stage 1)</span>
+                <input id="cfg-custom-fast" class="glass-input" type="text" list="custom-models-datalist" placeholder="deepseek/deepseek-chat" />
+              </label>
+
+              <label class="field">
+                <span>Vision-модель (Экран)</span>
+                <input id="cfg-custom-vision" class="glass-input" type="text" list="custom-models-datalist" placeholder="anthropic/claude-sonnet-4" />
+              </label>
+              <datalist id="custom-models-datalist"></datalist>
+            </div>
+
+            <div id="custom-feedback" class="feedback-line hidden"></div>
+
+            <div class="drawer-footer">
+              <span class="muted small">Любой OpenAI-совместимый провайдер (BYOK)</span>
+              <button id="save-custom-btn" class="btn-lime sm" type="button">Включить Свой API</button>
+            </div>
+          </div>
+
+          <!-- TAB 3: Local Ollama -->
+          <div id="tab-ollama" class="tab-panel hidden">
+            <div class="form-grid">
+              <label class="field span-2">
+                <span>Адрес локального Ollama</span>
+                <div class="key-row">
+                  <input id="cfg-ollama-url" class="glass-input" type="text" placeholder="http://localhost:11434" />
+                  <button id="scan-ollama-btn" class="btn-ghost sm" type="button">Найти модели</button>
+                </div>
+              </label>
+
+              <label class="field">
+                <span>Локальная быстрая модель</span>
+                <input id="cfg-ollama-fast" class="glass-input" type="text" list="ollama-models-datalist" placeholder="qwen2.5:7b" />
+              </label>
+
+              <label class="field">
+                <span>Локальная Vision-модель</span>
+                <input id="cfg-ollama-vision" class="glass-input" type="text" list="ollama-models-datalist" placeholder="qwen2.5vl:7b" />
+              </label>
+              <datalist id="ollama-models-datalist"></datalist>
+            </div>
+
+            <div id="ollama-feedback" class="feedback-line hidden"></div>
+
+            <div class="drawer-footer">
+              <span class="muted small">100% офлайн · данные не покидают ПК</span>
+              <button id="save-ollama-btn" class="btn-lime sm" type="button">Включить локальный Ollama</button>
+            </div>
+          </div>
+
+          <!-- TAB 4: Voice, Mic, Native Engine & Manual Updates -->
+          <div id="tab-engine" class="tab-panel hidden">
+            <div class="engine-cards">
+              <div class="engine-card">
+                <div class="ec-head">
+                  <span class="ec-title">Офлайн-голос (whisper.cpp)</span>
+                  <button id="test-mic-btn" class="btn-ghost xs" type="button">Тест (1 с)</button>
+                </div>
+                <div id="mic-device-name" class="ec-sub">Определение устройства…</div>
+                <div class="meter-track"><div id="mic-meter-fill" class="meter-fill"></div></div>
+                <div class="ec-actions">
+                  <span id="stt-status-line" class="ec-sub">Проверка whisper.cpp…</span>
+                  <button id="install-stt-btn" class="btn-lime xs hidden" type="button">Установить голос (57 МБ)</button>
+                </div>
+                <label class="toggle-check xs-check">
+                  <input id="cfg-loopback-mic" type="checkbox" />
+                  <span>Виртуальный микрофон (WASAPI Loopback)</span>
+                </label>
+                <div id="mic-test-msg" class="ec-msg hidden"></div>
+              </div>
+
+              <div class="engine-card">
+                <div class="ec-head">
+                  <span class="ec-title">Движок и офлайн OCR</span>
+                  <span id="cua-status-pill" class="mini-tag">cua-driver</span>
+                </div>
+                <div id="cua-version-line" class="ec-sub">Проверка cua-driver…</div>
+                <div id="ocr-status-line" class="ec-sub">Офлайн OCR: eslav_PP-OCRv5…</div>
+                <div class="ec-actions">
+                  <button id="probe-uia-btn" class="btn-ghost xs" type="button">Тест UIA</button>
+                  <button id="demo-overlay-btn" class="btn-ghost xs" type="button">Подсветка</button>
+                  <button id="check-update-btn" class="btn-ghost xs" type="button">Обновления</button>
+                </div>
+                <div id="uia-probe-msg" class="ec-msg hidden"></div>
+              </div>
+            </div>
+
+            <div class="form-grid compact-grid">
+              <label class="field">
+                <span>Режим голоса (Alt+Space)</span>
+                <select id="cfg-voice-mode" class="glass-select">
+                  <option value="ptt">Push-to-Talk (удерживать Alt+Space)</option>
+                  <option value="vad">Авто-стоп по паузе (550 мс VAD)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Приоритет управления Windows</span>
+                <select id="cfg-backend" class="glass-select">
+                  <option value="auto">Авто (COM UIA + OCR + cua-driver + Win32)</option>
+                  <option value="cua">Фоновый (cua-driver + UIA)</option>
+                  <option value="win32">Прямой Win32 SendInput + UIA</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="drawer-footer engine-footer">
+              <div class="toggle-stack">
+                <label class="toggle-check">
+                  <input id="cfg-background-mode" type="checkbox" />
+                  <span>Фоновый режим (не перехватывать мышь, клавиатуру и фокус окон)</span>
+                </label>
+                <label class="toggle-check">
+                  <input id="cfg-enable-overlay" type="checkbox" checked />
+                  <span>Показывать рамку подсветки кликов на экране</span>
+                </label>
+              </div>
+              <button id="save-engine-btn" class="btn-lime sm" type="button">Применить</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
