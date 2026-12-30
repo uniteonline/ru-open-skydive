@@ -4,6 +4,7 @@
 
 use crate::config::{app_data_dir, legacy_app_data_dir, shared_http_client};
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -19,8 +20,62 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 const WHISPER_BIN_URL_DEFAULT: &str =
     "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip";
+const WHISPER_BIN_PROXY_URL: &str =
+    "https://modelseed.dev/downloads/runtime-proxy/whisper-bin-windows-x64";
+const WHISPER_BIN_SHA256: &str =
+    "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b";
 const WHISPER_MODEL_URL_DEFAULT: &str =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin";
+const WHISPER_MODEL_PROXY_URL: &str =
+    "https://modelseed.dev/downloads/runtime-proxy/whisper-model-base-q5_1";
+const WHISPER_MODEL_SHA256: &str =
+    "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898";
+
+fn download_verified_direct_or_proxy(
+    urls: &[String],
+    expected_sha256: Option<&str>,
+    timeout_secs: u64,
+    label: &str,
+) -> Result<Vec<u8>, String> {
+    let mut last_err = format!("Не удалось скачать {label}");
+    for url in urls {
+        let resp = match shared_http_client()
+            .get(url)
+            .timeout(Duration::from_secs(timeout_secs))
+            .send()
+        {
+            Ok(r) => r,
+            Err(e) => {
+                last_err = format!("Ошибка сети ({url}): {e}");
+                continue;
+            }
+        };
+        if !resp.status().is_success() {
+            last_err = format!("HTTP {} при загрузке {label}", resp.status().as_u16());
+            continue;
+        }
+        let bytes = match resp.bytes() {
+            Ok(b) => b.to_vec(),
+            Err(e) => {
+                last_err = format!("Ошибка чтения {label}: {e}");
+                continue;
+            }
+        };
+        if bytes.is_empty() {
+            last_err = format!("Пустой ответ при загрузке {label}");
+            continue;
+        }
+        if let Some(expected) = expected_sha256 {
+            let actual = format!("{:x}", Sha256::digest(&bytes));
+            if actual != expected {
+                last_err = format!("SHA-256 не совпал для {label} ({actual})");
+                continue;
+            }
+        }
+        return Ok(bytes);
+    }
+    Err(last_err)
+}
 
 const WHISPER_RUSSIAN_PROMPT: &str = "Команды для Windows на русском: Открой калькулятор, блокнот, Excel, Telegram, Ozon, Wildberries, Avito, 1С, Яндекс, X, Twitter. Найди на Озон беспроводные наушники. Создай отчёт о продажах. Нажми кнопку Файл. Напиши пост. Сохрани.";
 
@@ -323,20 +378,19 @@ impl LocalSttManager {
             .map_err(|e| format!("Не удалось создать папку stt: {e}"))?;
 
         if self.server_bin().is_none() {
-            let bin_url = std::env::var("SKYDIVE_STT_BIN_URL")
-                .unwrap_or_else(|_| WHISPER_BIN_URL_DEFAULT.to_string());
+            let custom_bin = std::env::var("SKYDIVE_STT_BIN_URL").ok().filter(|s| !s.trim().is_empty());
+            let (urls, sha): (Vec<String>, Option<&str>) = match custom_bin {
+                Some(u) => (vec![u], None),
+                None => (
+                    vec![
+                        WHISPER_BIN_URL_DEFAULT.to_string(),
+                        WHISPER_BIN_PROXY_URL.to_string(),
+                    ],
+                    Some(WHISPER_BIN_SHA256),
+                ),
+            };
             let zip_path = self.stt_dir.join("whisper-bin-x64.zip");
-            let resp = shared_http_client()
-                .get(&bin_url)
-                .timeout(Duration::from_secs(120))
-                .send()
-                .map_err(|e| format!("Не удалось скачать whisper-bin-x64.zip: {e}"))?;
-            if !resp.status().is_success() {
-                return Err(format!("Ошибка скачивания whisper.cpp: HTTP {}", resp.status().as_u16()));
-            }
-            let bytes = resp
-                .bytes()
-                .map_err(|e| format!("Ошибка чтения whisper-bin-x64.zip: {e}"))?;
+            let bytes = download_verified_direct_or_proxy(&urls, sha, 120, "whisper-bin-x64.zip")?;
             fs::write(&zip_path, &bytes)
                 .map_err(|e| format!("Не удалось сохранить whisper-bin-x64.zip: {e}"))?;
 
@@ -362,20 +416,19 @@ impl LocalSttManager {
         }
 
         if self.model_file().is_none() {
-            let mdl_url = std::env::var("SKYDIVE_STT_MODEL_URL")
-                .unwrap_or_else(|_| WHISPER_MODEL_URL_DEFAULT.to_string());
+            let custom_mdl = std::env::var("SKYDIVE_STT_MODEL_URL").ok().filter(|s| !s.trim().is_empty());
+            let (urls, sha): (Vec<String>, Option<&str>) = match custom_mdl {
+                Some(u) => (vec![u], None),
+                None => (
+                    vec![
+                        WHISPER_MODEL_URL_DEFAULT.to_string(),
+                        WHISPER_MODEL_PROXY_URL.to_string(),
+                    ],
+                    Some(WHISPER_MODEL_SHA256),
+                ),
+            };
             let mdl_path = self.stt_dir.join("ggml-base-q5_1.bin");
-            let resp = shared_http_client()
-                .get(&mdl_url)
-                .timeout(Duration::from_secs(240))
-                .send()
-                .map_err(|e| format!("Не удалось скачать русскую модель ggml-base-q5_1.bin: {e}"))?;
-            if !resp.status().is_success() {
-                return Err(format!("Ошибка скачивания модели голоса: HTTP {}", resp.status().as_u16()));
-            }
-            let bytes = resp
-                .bytes()
-                .map_err(|e| format!("Ошибка чтения ggml-base-q5_1.bin: {e}"))?;
+            let bytes = download_verified_direct_or_proxy(&urls, sha, 240, "ggml-base-q5_1.bin")?;
             fs::write(&mdl_path, &bytes)
                 .map_err(|e| format!("Не удалось сохранить ggml-base-q5_1.bin: {e}"))?;
         }
