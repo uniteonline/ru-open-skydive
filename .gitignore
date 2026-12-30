@@ -24,3 +24,6 @@ native/src-tauri/target/
 native/src-tauri/binaries/*.exe
 native/src-tauri/resources/ocr/*.onnx
 docs/benchmark-screenshots/live/
+msix/stage/
+msix/dist/
+msix/priconfig.xml
