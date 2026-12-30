@@ -429,11 +429,12 @@ mod imp {
         MOUSEEVENTF_WHEEL, VIRTUAL_KEY,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetAncestor, GetCursorPos, GetForegroundWindow, GetSystemMetrics,
-        GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow, IsWindowVisible,
-        SendMessageTimeoutW, SetCursorPos, SetForegroundWindow, SetWindowDisplayAffinity,
-        ShowWindow, WindowFromPoint, GA_ROOT, SMTO_ABORTIFHUNG, SM_CXSCREEN, SM_CYSCREEN,
-        SW_RESTORE, WDA_EXCLUDEFROMCAPTURE, WM_SETTEXT,
+        EnumWindows, GetAncestor, GetClassNameW, GetCursorPos, GetForegroundWindow,
+        GetSystemMetrics, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+        IsIconic, IsWindow, IsWindowVisible, SendMessageTimeoutW, SetCursorPos,
+        SetForegroundWindow, SetWindowDisplayAffinity, ShowWindow, WindowFromPoint, GA_ROOT,
+        GWL_STYLE, SMTO_ABORTIFHUNG, SM_CXSCREEN, SM_CYSCREEN, SW_RESTORE, WDA_EXCLUDEFROMCAPTURE,
+        WM_SETTEXT,
     };
 
     pub fn enable_dpi_awareness() {
@@ -1145,6 +1146,12 @@ mod imp {
     const WM_RBUTTONDOWN: u32 = 0x0204;
     const WM_RBUTTONUP: u32 = 0x0205;
     const WM_MOUSEWHEEL: u32 = 0x020A;
+    const BM_CLICK: u32 = 0x00F5;
+    const BS_GROUPBOX: i32 = 0x0007;
+    const WM_CUT: u32 = 0x0300;
+    const WM_COPY: u32 = 0x0301;
+    const WM_PASTE: u32 = 0x0302;
+    const WM_UNDO: u32 = 0x0304;
     const EM_SETSEL: u32 = 0x00B1;
     const MK_LBUTTON: usize = 0x0001;
     const MK_RBUTTON: usize = 0x0002;
@@ -1215,6 +1222,39 @@ mod imp {
         }
         let (child, cx, cy) = resolve_bg_child_point(target_hwnd, px_x, px_y);
         LAST_BG_CHILD.store(child, std::sync::atomic::Ordering::Relaxed);
+        // First-Principles Background Win32 Button Dispatch:
+        // Native Win32/WinForms Button controls rely on `SetCapture()` during WM_LBUTTONDOWN -> WM_LBUTTONUP,
+        // which drops clicks intermittently when the parent window is inactive in the background.
+        // For left single-clicks on non-GroupBox Button controls, `BM_CLICK` triggers BN_CLICKED 100%
+        // deterministically without SetCapture races and without stealing foreground focus!
+        if !right && !double && child != 0 && child != target_hwnd {
+            unsafe {
+                let mut cls_buf = [0u16; 128];
+                let n = GetClassNameW(HWND(child as *mut c_void), &mut cls_buf);
+                if n > 0 {
+                    let cls = String::from_utf16_lossy(&cls_buf[..n as usize]).to_ascii_lowercase();
+                    let is_button_cls = cls == "button" || cls.contains(".button.");
+                    if is_button_cls {
+                        let style = GetWindowLongW(HWND(child as *mut c_void), GWL_STYLE);
+                        if (style & 0x0F) != BS_GROUPBOX {
+                            let mut lres: usize = 0;
+                            let ok = SendMessageTimeoutW(
+                                HWND(child as *mut c_void),
+                                BM_CLICK,
+                                WPARAM(0),
+                                LPARAM(0),
+                                SMTO_ABORTIFHUNG,
+                                1200,
+                                Some(&mut lres),
+                            );
+                            if ok.0 != 0 {
+                                return Ok(());
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let lp = pack_client_xy(cx, cy);
         unsafe {
             let _ = PostMessageW(child, WM_MOUSEMOVE, 0, lp);
@@ -1351,9 +1391,33 @@ mod imp {
             resolve_bg_typing_target(target_hwnd)
         };
         let norm_combo = combo.trim().to_ascii_lowercase();
-        if !on_hidden_desktop && norm_combo == "ctrl+a" {
-            unsafe {
-                let _ = PostMessageW(dest, EM_SETSEL, 0, -1);
+        if !on_hidden_desktop {
+            // First-Principles Background Edit Hotkey Dispatch:
+            // On WinSta0\Default, physical Ctrl is not held, so posting raw WM_KEYDOWN('A'/'C'/'V'/'X'/'Z')
+            // would be translated by TranslateMessage into literal WM_CHAR('a'/'c'/'v'/'x'/'z')!
+            // Dispatch native Win32 Edit clipboard/selection messages directly and return immediately.
+            let direct_msg: Option<(u32, usize, isize)> = match norm_combo.as_str() {
+                "ctrl+a" => Some((EM_SETSEL, 0, -1)),
+                "ctrl+c" => Some((WM_COPY, 0, 0)),
+                "ctrl+x" => Some((WM_CUT, 0, 0)),
+                "ctrl+v" => Some((WM_PASTE, 0, 0)),
+                "ctrl+z" => Some((WM_UNDO, 0, 0)),
+                _ => None,
+            };
+            if let Some((msg, wp, lp)) = direct_msg {
+                unsafe {
+                    let mut lres: usize = 0;
+                    let _ = SendMessageTimeoutW(
+                        HWND(dest as *mut c_void),
+                        msg,
+                        WPARAM(wp),
+                        LPARAM(lp),
+                        SMTO_ABORTIFHUNG,
+                        1500,
+                        Some(&mut lres),
+                    );
+                }
+                return Ok(());
             }
         }
         let mut vks = Vec::new();

@@ -70,8 +70,8 @@
 
 1. **Скачайте установщик `.exe` (28,50 МБ, включает HUD + MCP-сервер `ru-skydive-mcp.exe`, без Python и терминала):**
    - **Прямое зеркало РФ (без VPN):** [`ru-skydive_1.1.0_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe)
-   - **GitHub Release:** [`v1.1.0 Latest`](https://github.com/uniteonline/ru-open-skydive/releases/latest) · **SHA256:** `614FF3A6485ECA212A873F499E952466F533D53E5203C0B16122E07634396044`
-   - **Отдельный MCP-бинарник (`ru-skydive-mcp.exe`, 5,34 МБ) SHA256:** `CAED2FFB1527BD0327F09EA236C02373684CC297E022AA828F0AE2B480EA3C7D`
+   - **GitHub Release:** [`v1.1.0 Latest`](https://github.com/uniteonline/ru-open-skydive/releases/latest) · **SHA256:** `DEEF69FC0EEBE748E7931C8334C84808810D5407BC0893E227785B3A2CADA01E`
+   - **Отдельный MCP-бинарник (`ru-skydive-mcp.exe`, 5,34 МБ) SHA256:** `52A029A30C390C5C49E4BD750F5723B4D6510CB298141E870CF9B54074B43773`
    - *(Пользователи **Modelseed Desktop v0.5.13+** могут установить или обновиться в 1 клик в разделе «Плагины».)*
 2. **Подключите модели в 1 клик:**
    - **Рекомендуемый режим (без VPN, от 0,02 ₽):** нажмите **«Войти через Modelseed»** прямо в HUD — получите **200+ бесплатных кредитов** ([создать ключ](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_ru_qs&utm_campaign=ru-skydive-v1)). Этот же ключ подходит для `Claude Code`, `Codex` и `OpenCode`.

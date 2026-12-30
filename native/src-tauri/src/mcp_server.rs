@@ -348,7 +348,12 @@ impl McpServer {
             return tool_error(&verdict.reason_ru);
         }
 
-        let (uia_nodes, uia_ms) = if include_uia {
+        let mut monitor = win_native::with_desktop_context(on_hidden, || {
+            win_native::get_window_rect_physical(hwnd)
+                .unwrap_or_else(|| win_native::get_monitor_for_window(hwnd))
+        });
+
+        let (mut uia_nodes, uia_ms) = if include_uia {
             win_native::with_desktop_context(on_hidden, || {
                 win_native::collect_uia_tree(hwnd, max_elements)
             })
@@ -389,10 +394,6 @@ impl McpServer {
 
         let mut screenshot_b64: Option<String> = None;
         let mut capture_ms = 0u64;
-        let mut monitor = win_native::with_desktop_context(on_hidden, || {
-            win_native::get_window_rect_physical(hwnd)
-                .unwrap_or_else(|| win_native::get_monitor_for_window(hwnd))
-        });
 
         if include_screenshot {
             let cap_res = win_native::with_desktop_context(on_hidden, || {
@@ -414,6 +415,17 @@ impl McpServer {
                     return tool_error(&format!("Screenshot capture failed: {e}"));
                 }
             }
+        }
+
+        // First-Principles Coordinate Space Unification:
+        // Re-normalize every UIA element's `(x, y)` (0..1000) against the exact `bounds` returned
+        // by `windows_inspect_screen` so passing `(nx, ny)` directly into `windows_gui_batch` lands
+        // on the exact pixel with zero drift even for non-maximized or secondary-monitor windows!
+        let bw = monitor.width.max(1);
+        let bh = monitor.height.max(1);
+        for n in &mut uia_nodes {
+            n.x = (((n.px_x - monitor.left) * 1000) / bw).clamp(0, 1000);
+            n.y = (((n.px_y - monitor.top) * 1000) / bh).clamp(0, 1000);
         }
 
         let summary_json = json!({
@@ -782,10 +794,19 @@ impl McpServer {
             |_| {},
         );
 
+        let reply_text = if report.tier == "setup_required" {
+            format!(
+                "{}\n\n[MCP Hint] To use `windows_run_task` (autonomous LLM loop), either sign in once in `ru-skydive.exe` or pass `MODELSEED_API_KEY` (or `RU_SKYDIVE_PROVIDER=ollama`) in your MCP server `env`. Note: `windows_list_windows`, `windows_inspect_screen`, `windows_gui_batch`, `windows_clipboard`, and `windows_status` all work 100% locally without any API key.",
+                report.reply_ru
+            )
+        } else {
+            report.reply_ru
+        };
+
         let payload = json!({
             "ok": report.ok,
             "tier": report.tier,
-            "reply": report.reply_ru,
+            "reply": reply_text,
             "needs_user_reply": report.needs_user_reply,
             "active_window": report.active_window,
             "background_mode": background_mode,

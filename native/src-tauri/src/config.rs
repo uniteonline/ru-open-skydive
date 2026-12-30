@@ -324,6 +324,12 @@ pub fn load_config() -> AppConfig {
             }
         }
     }
+    if let Ok(env_region) = std::env::var("MODELSEED_REGION") {
+        let r = env_region.trim().to_lowercase();
+        if matches!(r.as_str(), "ru" | "global") {
+            cfg.region = r;
+        }
+    }
     if cfg.api_key.trim().is_empty() {
         for candidate in [PathBuf::from(".env"), PathBuf::from("../.env")] {
             if let Ok(text) = fs::read_to_string(&candidate) {

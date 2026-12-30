@@ -64,8 +64,8 @@ When OpenAI's holiday ChatGPT Plus preview expires (**Jan 2, 2027**), official S
 
 1. **Download & Install:** Grab [`ru-skydive_1.1.0_x64-setup.exe`](https://github.com/uniteonline/ru-open-skydive/releases/latest) (`28.50 MiB` · Windows 10/11 x64 · bundles both `ru-skydive.exe` HUD and `ru-skydive-mcp.exe` MCP server · zero Python/Node/CMD needed).
    - **Russia Direct No-VPN Mirror:** [`https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe)
-   - **Installer SHA256:** `614FF3A6485ECA212A873F499E952466F533D53E5203C0B16122E07634396044`
-   - **Standalone MCP Binary (`ru-skydive-mcp.exe`, `5.34 MiB`) SHA256:** `CAED2FFB1527BD0327F09EA236C02373684CC297E022AA828F0AE2B480EA3C7D`
+   - **Installer SHA256:** `DEEF69FC0EEBE748E7931C8334C84808810D5407BC0893E227785B3A2CADA01E`
+   - **Standalone MCP Binary (`ru-skydive-mcp.exe`, `5.34 MiB`) SHA256:** `52A029A30C390C5C49E4BD750F5723B4D6510CB298141E870CF9B54074B43773`
 2. **Connect Your Brain (1 Click):**
    - **Recommended (Fastest, ~$0.03/complex task, No VPN):** Click **Sign in with Modelseed** inside the HUD — unlocks `DeepSeek-V4.1-Flash-1214` + `gemini-4-hydrogen` + `Doubao-Seed-2.1-lite` with **200+ free welcome credits** ([Create free API key](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_qs&utm_campaign=ru-skydive-v1)). The exact same key also powers `Claude Code`, `Codex`, and `OpenCode`.
    - **100% Local Offline (Free):** Switch to **Ollama** in Settings (`http://localhost:11434`) — auto-detects your local models alongside offline `faster-whisper` and offline `eslav_PP-OCRv5` OCR.
