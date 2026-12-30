@@ -50,7 +50,7 @@ pub fn shared_http_client() -> &'static reqwest::blocking::Client {
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(4)
             .tcp_nodelay(true)
-            .user_agent("ru-skydive/1.0.0")
+            .user_agent("ru-skydive/1.2.0")
             .build()
             .expect("failed to build shared reqwest client")
     })
@@ -104,6 +104,7 @@ pub struct AppConfig {
     // Engine & voice settings
     pub backend: String,    // "auto" | "cua" | "win32"
     pub background_mode: bool, // Default false (normal). When true: zero mouse/keyboard/focus steal!
+    pub dictation_mode: bool, // Default false. When true: 0 RUB offline CPU dictation straight into any Windows app!
     pub voice_mode: String, // "ptt" | "vad"
     pub enable_overlay: bool,
     pub use_loopback_mic: bool,
@@ -131,6 +132,7 @@ impl Default for AppConfig {
             ollama_vision_model: "qwen2.5vl:7b".to_string(),
             backend: "auto".to_string(),
             background_mode: false,
+            dictation_mode: false,
             voice_mode: "ptt".to_string(),
             enable_overlay: true,
             use_loopback_mic: false,

@@ -1,8 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use ru_skydive::{
-    config, cua_sidecar, excel_turbo, oauth, ocr_local, privacy, router, stt_local, updater,
-    voice, win_native, workflows,
+    config, cua_sidecar, excel_turbo, mcp_server, oauth, ocr_local, privacy, router, stt_local,
+    updater, voice, win_native, workflows,
 };
 
 use config::{
@@ -326,6 +326,228 @@ fn toggle_background_mode(state: State<'_, Arc<AppState>>) -> Result<bool, Strin
 }
 
 #[tauri::command]
+fn toggle_dictation_mode(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
+    let mut cfg = state.config.lock().map_err(|_| "lock".to_string())?;
+    cfg.dictation_mode = !cfg.dictation_mode;
+    save_config(&cfg)?;
+    Ok(cfg.dictation_mode)
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct McpSetupInfo {
+    version: String,
+    binary_path: String,
+    binary_found: bool,
+    tools_total: usize,
+    free_local_tools: usize,
+    claude_code_cmd: String,
+    cursor_json: String,
+    antigravity_json: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct McpSelfTestResult {
+    ok: bool,
+    source: String,
+    server_version: String,
+    tools_count: usize,
+    tool_names: Vec<String>,
+    message_ru: String,
+}
+
+fn detect_mcp_binary_path() -> (String, bool) {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("ru-skydive-mcp.exe"));
+            candidates.push(dir.join("ru-skydive-mcp-x86_64-pc-windows-msvc.exe"));
+            candidates.push(dir.join("binaries").join("ru-skydive-mcp-x86_64-pc-windows-msvc.exe"));
+            if let Some(parent) = dir.parent() {
+                candidates.push(parent.join("release").join("ru-skydive-mcp.exe"));
+                candidates.push(parent.join("binaries").join("ru-skydive-mcp-x86_64-pc-windows-msvc.exe"));
+            }
+        }
+    }
+    if let Some(local_data) = dirs::data_local_dir() {
+        candidates.push(local_data.join("ru-skydive").join("ru-skydive-mcp.exe"));
+    }
+    for cand in candidates {
+        if cand.is_file() {
+            let clean = cand.to_string_lossy().to_string();
+            return (clean, true);
+        }
+    }
+    let fallback = dirs::data_local_dir()
+        .map(|d| d.join("ru-skydive").join("ru-skydive-mcp.exe"))
+        .unwrap_or_else(|| std::path::PathBuf::from("C:\\Tools\\ru-skydive\\ru-skydive-mcp.exe"));
+    (fallback.to_string_lossy().to_string(), false)
+}
+
+#[tauri::command]
+fn get_mcp_setup_info() -> McpSetupInfo {
+    let (binary_path, binary_found) = detect_mcp_binary_path();
+    let escaped = binary_path.replace('\\', "\\\\");
+    let claude_code_cmd = format!("claude mcp add ru-skydive -- \"{binary_path}\"");
+    let cursor_json = format!(
+        "{{\n  \"mcpServers\": {{\n    \"ru-skydive\": {{\n      \"command\": \"{escaped}\"\n    }}\n  }}\n}}"
+    );
+    let antigravity_json = format!(
+        "{{\n  \"mcpServers\": {{\n    \"ru-skydive\": {{\n      \"command\": \"{escaped}\",\n      \"args\": []\n    }}\n  }}\n}}"
+    );
+    McpSetupInfo {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        binary_path,
+        binary_found,
+        tools_total: 6,
+        free_local_tools: 5,
+        claude_code_cmd,
+        cursor_json,
+        antigravity_json,
+    }
+}
+
+#[tauri::command]
+async fn test_mcp_server() -> Result<McpSelfTestResult, String> {
+    tokio::task::spawn_blocking(|| {
+        let req_payload = concat!(
+            "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"ru-skydive-hud\",\"version\":\"1.2.0\"}}}\n",
+            "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}\n"
+        );
+        let (bin_path, found) = detect_mcp_binary_path();
+        let (raw_output, source) = if found {
+            use std::process::{Command, Stdio};
+            #[cfg(windows)]
+            use std::os::windows::process::CommandExt;
+            let mut cmd = Command::new(&bin_path);
+            cmd.stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
+            #[cfg(windows)]
+            cmd.creation_flags(0x08000000);
+            match cmd.spawn() {
+                Ok(mut child) => {
+                    if let Some(mut stdin) = child.stdin.take() {
+                        let _ = stdin.write_all(req_payload.as_bytes());
+                        let _ = stdin.flush();
+                    }
+                    match child.wait_with_output() {
+                        Ok(out) => (String::from_utf8_lossy(&out.stdout).to_string(), format!("бинарник {}", bin_path)),
+                        Err(e) => return McpSelfTestResult {
+                            ok: false,
+                            source: bin_path,
+                            server_version: String::new(),
+                            tools_count: 0,
+                            tool_names: Vec::new(),
+                            message_ru: format!("Ошибка запуска ru-skydive-mcp.exe: {e}"),
+                        },
+                    }
+                }
+                Err(e) => return McpSelfTestResult {
+                    ok: false,
+                    source: bin_path,
+                    server_version: String::new(),
+                    tools_count: 0,
+                    tool_names: Vec::new(),
+                    message_ru: format!("Не удалось запустить ru-skydive-mcp.exe: {e}"),
+                },
+            }
+        } else {
+            let srv = mcp_server::McpServer::new();
+            let mut out = Vec::new();
+            let res = srv.serve_stdio(std::io::Cursor::new(req_payload.as_bytes()), &mut out);
+            srv.shutdown();
+            if let Err(e) = res {
+                return McpSelfTestResult {
+                    ok: false,
+                    source: "встроенный движок".into(),
+                    server_version: String::new(),
+                    tools_count: 0,
+                    tool_names: Vec::new(),
+                    message_ru: format!("Ошибка MCP самопроверки: {e}"),
+                };
+            }
+            (String::from_utf8_lossy(&out).to_string(), "встроенный движок MCP".into())
+        };
+
+        let mut server_version = env!("CARGO_PKG_VERSION").to_string();
+        let mut tool_names: Vec<String> = Vec::new();
+        for line in raw_output.lines() {
+            let trimmed = line.trim();
+            if !trimmed.starts_with('{') {
+                continue;
+            }
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(trimmed) {
+                if let Some(v) = val.pointer("/result/serverInfo/version").and_then(|x| x.as_str()) {
+                    server_version = v.to_string();
+                }
+                if let Some(arr) = val.pointer("/result/tools").and_then(|x| x.as_array()) {
+                    for item in arr {
+                        if let Some(name) = item.get("name").and_then(|n| n.as_str()) {
+                            tool_names.push(name.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        let ok = !tool_names.is_empty();
+        let message_ru = if ok {
+            format!(
+                "✓ MCP v{server_version} готов: {} инструментов ({}, 5 локально за 0 ₽) · {}",
+                tool_names.len(),
+                tool_names.join(", "),
+                source
+            )
+        } else {
+            format!("MCP-сервер ответил без списка инструментов ({source}).")
+        };
+        McpSelfTestResult {
+            ok,
+            source,
+            server_version,
+            tools_count: tool_names.len(),
+            tool_names,
+            message_ru,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn run_privacy_shield_test(state: State<'_, Arc<AppState>>) -> ExecutionReport {
+    let t0 = Instant::now();
+    let cfg = state.config.lock().map(|c| c.clone()).unwrap_or_default();
+    let guard = PrivacyGuard::new(&cfg.extra_blocked_windows, &cfg.extra_risky_keywords);
+    let diag = guard.run_diagnostic_self_test();
+    let mut lines = Vec::new();
+    lines.push(format!(
+        "🛡 Самопроверка 152-ФЗ PrivacyGuard (0 ₽ · 0 байт отправлено в сеть): активны {} правил окон и {} правил критических действий.",
+        diag.blocked_window_rules_count, diag.risky_keywords_count
+    ));
+    for s in &diag.samples {
+        let icon = if s.blocked_or_confirmed { "✓" } else { "✕" };
+        lines.push(format!("{icon} {} → {}", s.label, s.rule));
+    }
+    ExecutionReport {
+        ok: diag.all_checks_passed,
+        tier: "privacy_test_0rub".into(),
+        transcript: "Тест 152-ФЗ щита (Сбер / Т-Банк / 1С)".into(),
+        reply_ru: lines.join("\n"),
+        needs_user_reply: false,
+        capture_ms: 0,
+        ttft_ms: 0,
+        llm_ms: 0,
+        exec_ms: t0.elapsed().as_millis() as u64,
+        total_ms: t0.elapsed().as_millis() as u64,
+        active_window: "Локальная диагностика".into(),
+        steps_count: diag.samples.len(),
+        recorded_steps: Vec::new(),
+        artifacts: Vec::new(),
+        trace: vec!["privacy_152fz_local_self_test: 0 bytes sent".into()],
+    }
+}
+
+#[tauri::command]
 fn set_hud_size(app: AppHandle, width: u32, height: u32) -> Result<(), String> {
     if let Some(win) = app.get_webview_window("main") {
         let mon = win_native::get_primary_monitor();
@@ -531,12 +753,292 @@ async fn run_text_command(
     Ok(report)
 }
 
+fn trigger_offline_dictation_internal(
+    app: AppHandle,
+    state: Arc<AppState>,
+    use_vad: bool,
+) {
+    if state.recording.load(Ordering::SeqCst) {
+        state.voice_stop.store(true, Ordering::Relaxed);
+        return;
+    }
+    if state.busy.swap(true, Ordering::SeqCst) {
+        return;
+    }
+
+    // Keyless 0 RUB Offline Dictation works 100% locally via whisper.cpp — never requires an API key!
+    if !state.stt.status().ready {
+        state.busy.store(false, Ordering::SeqCst);
+        let _ = app.emit(
+            "skydive://result",
+            ExecutionReport {
+                ok: false,
+                tier: "stt_install_required".into(),
+                transcript: "Офлайн-диктовка (0 ₽)".into(),
+                reply_ru: "Для бесплатной офлайн-диктовки (0 ₽, без API-ключа и VPN) нужно один раз установить локальный движок whisper.cpp + русскую модель (57 МБ). Нажмите кнопку ниже — установка займёт 10–15 секунд.".into(),
+                needs_user_reply: false,
+                capture_ms: 0,
+                ttft_ms: 0,
+                llm_ms: 0,
+                exec_ms: 0,
+                total_ms: 0,
+                active_window: String::new(),
+                steps_count: 0,
+                recorded_steps: Vec::new(),
+                artifacts: Vec::new(),
+                trace: vec!["dictation_0rub: whisper.cpp not installed yet".into()],
+            },
+        );
+        return;
+    }
+
+    state.recording.store(true, Ordering::SeqCst);
+    state.voice_stop.store(false, Ordering::Relaxed);
+    state.abort.store(false, Ordering::Relaxed);
+
+    let prefer_lb = state
+        .config
+        .lock()
+        .map(|c| c.use_loopback_mic)
+        .unwrap_or(false);
+
+    let _ = app.emit(
+        "skydive://voice-state",
+        serde_json::json!({ "state": "listening", "mode": "dictation" }),
+    );
+
+    std::thread::spawn(move || {
+        let _busy_guard = BusyGuard(state.busy.clone());
+        let total_t0 = Instant::now();
+        let live_audio = Arc::new(LiveAudioState::new());
+        let rec_done = Arc::new(AtomicBool::new(false));
+        let worker_busy = Arc::new(AtomicBool::new(false));
+        let latest_partial: Arc<Mutex<Option<(usize, String, u64)>>> = Arc::new(Mutex::new(None));
+
+        let live_sub = live_audio.clone();
+        let done_sub = rec_done.clone();
+        let busy_sub = worker_busy.clone();
+        let abort_sub = state.abort.clone();
+        let stt_sub = state.stt.clone();
+        let partial_slot = latest_partial.clone();
+        let app_sub = app.clone();
+        std::thread::spawn(move || {
+            let mut last_decoded_samples = 0usize;
+            while !done_sub.load(Ordering::Acquire) && !abort_sub.load(Ordering::Relaxed) {
+                if live_sub.speech_started.load(Ordering::Acquire) {
+                    let rate = live_sub.sample_rate.load(Ordering::Acquire) as usize;
+                    let min_delta = (rate * 50) / 100;
+                    let cur_len = live_sub.samples.lock().map(|s| s.len()).unwrap_or(0);
+                    if rate > 0 && cur_len >= (rate * 65) / 100 && cur_len.saturating_sub(last_decoded_samples) >= min_delta {
+                        if let Some((snap_len, wav)) = live_sub.snapshot_tail_wav(14.0) {
+                            busy_sub.store(true, Ordering::Release);
+                            let res = stt_sub.transcribe_wav_dictation_ru(&wav);
+                            busy_sub.store(false, Ordering::Release);
+                            last_decoded_samples = snap_len;
+                            if let Ok((txt, ms)) = res {
+                                if !txt.trim().is_empty() {
+                                    if let Ok(mut slot) = partial_slot.lock() {
+                                        *slot = Some((snap_len, txt.clone(), ms));
+                                    }
+                                    let _ = app_sub.emit(
+                                        "skydive://voice-partial",
+                                        serde_json::json!({
+                                            "text": txt,
+                                            "is_final": false,
+                                            "stt_ms": ms,
+                                        }),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+
+        let app_lvl = app.clone();
+        let rec = record_voice_blocking_with_live(
+            state.voice_stop.clone(),
+            state.abort.clone(),
+            use_vad,
+            prefer_lb,
+            Duration::from_secs(24),
+            Some(live_audio.clone()),
+            move |level| {
+                let _ = app_lvl.emit("skydive://audio-level", level);
+            },
+        );
+        rec_done.store(true, Ordering::Release);
+        state.recording.store(false, Ordering::SeqCst);
+        let _ = app.emit("skydive://audio-level", 0.0f32);
+
+        let recorded = match rec {
+            Ok(r) => r,
+            Err(err) => {
+                let _ = app.emit("skydive://voice-state", serde_json::json!({ "state": "idle" }));
+                let _ = app.emit(
+                    "skydive://result",
+                    ExecutionReport {
+                        ok: false,
+                        tier: "dictation_0rub".into(),
+                        transcript: String::new(),
+                        reply_ru: err,
+                        needs_user_reply: false,
+                        capture_ms: 0, ttft_ms: 0, llm_ms: 0, exec_ms: 0, total_ms: 0,
+                        active_window: String::new(),
+                        steps_count: 0,
+                        recorded_steps: Vec::new(),
+                        artifacts: Vec::new(),
+                        trace: Vec::new(),
+                    },
+                );
+                return;
+            }
+        };
+
+        let _ = app.emit(
+            "skydive://voice-state",
+            serde_json::json!({ "state": "thinking", "duration_ms": recorded.duration_ms }),
+        );
+
+        let wait_t0 = Instant::now();
+        while worker_busy.load(Ordering::Acquire) && wait_t0.elapsed() < Duration::from_millis(380) {
+            std::thread::sleep(Duration::from_millis(16));
+        }
+
+        let mut reused_partial: Option<(String, u64)> = None;
+        if let Ok(slot) = latest_partial.lock() {
+            if let Some((p_samples, ref p_text, p_ms)) = *slot {
+                let (tail_ms, tail_rms, _) = live_audio.tail_stats_since(p_samples);
+                let quiet_thresh = if prefer_lb { 0.00045f32 } else { 0.020f32 };
+                if !p_text.trim().is_empty()
+                    && (tail_ms <= 300 || (tail_ms <= 700 && tail_rms < quiet_thresh))
+                {
+                    reused_partial = Some((p_text.clone(), p_ms));
+                }
+            }
+        }
+
+        let (final_text, stt_ms) = match reused_partial {
+            Some(pair) => pair,
+            None => match state.stt.transcribe_wav_dictation_ru(&recorded.wav_bytes) {
+                Ok(pair) => pair,
+                Err(e) => {
+                    let _ = app.emit("skydive://voice-state", serde_json::json!({ "state": "idle" }));
+                    let _ = app.emit(
+                        "skydive://result",
+                        ExecutionReport {
+                            ok: false,
+                            tier: "dictation_0rub".into(),
+                            transcript: String::new(),
+                            reply_ru: e,
+                            needs_user_reply: false,
+                            capture_ms: 0, ttft_ms: 0, llm_ms: 0, exec_ms: 0,
+                            total_ms: total_t0.elapsed().as_millis() as u64,
+                            active_window: String::new(),
+                            steps_count: 0,
+                            recorded_steps: Vec::new(),
+                            artifacts: Vec::new(),
+                            trace: Vec::new(),
+                        },
+                    );
+                    return;
+                }
+            },
+        };
+
+        let _ = app.emit(
+            "skydive://voice-partial",
+            serde_json::json!({ "text": &final_text, "is_final": true, "stt_ms": stt_ms }),
+        );
+
+        let (ext_hwnd, ext_title) = state
+            .external_window
+            .lock()
+            .map(|w| w.clone())
+            .unwrap_or((0, String::new()));
+
+        let exec_t0 = Instant::now();
+        let (ok, reply_ru, target_title) = if ext_hwnd != 0 && !is_own_window_title(&ext_title) {
+            win_native::restore_foreground_window(ext_hwnd);
+            std::thread::sleep(Duration::from_millis(55));
+            match win_native::type_russian_text(&final_text) {
+                Ok(chars) => (
+                    true,
+                    format!(
+                        "✓ Введено офлайн (0 ₽ · {stt_ms} мс · {chars} симв.) в «{}»:\n\n{}",
+                        if ext_title.is_empty() { "активное окно" } else { ext_title.as_str() },
+                        final_text
+                    ),
+                    ext_title,
+                ),
+                Err(e) => {
+                    let _ = win_native::set_clipboard_text(&final_text);
+                    (
+                        true,
+                        format!(
+                            "✓ Текст распознан офлайн (0 ₽ · {stt_ms} мс) и скопирован в буфер (Ctrl+V), прямой ввод не прошёл ({e}):\n\n{final_text}"
+                        ),
+                        ext_title,
+                    )
+                }
+            }
+        } else {
+            let _ = win_native::set_clipboard_text(&final_text);
+            (
+                true,
+                format!(
+                    "✓ Текст распознан офлайн (0 ₽ · {stt_ms} мс) и скопирован в буфер обмена (нажмите Ctrl+V в нужном окне):\n\n{final_text}"
+                ),
+                "Буфер обмена".into(),
+            )
+        };
+
+        let _ = app.emit("skydive://voice-state", serde_json::json!({ "state": "idle" }));
+        let _ = app.emit(
+            "skydive://result",
+            ExecutionReport {
+                ok,
+                tier: "dictation_0rub".into(),
+                transcript: final_text,
+                reply_ru,
+                needs_user_reply: false,
+                capture_ms: stt_ms,
+                ttft_ms: 0,
+                llm_ms: 0,
+                exec_ms: exec_t0.elapsed().as_millis() as u64,
+                total_ms: total_t0.elapsed().as_millis() as u64,
+                active_window: target_title,
+                steps_count: 1,
+                recorded_steps: Vec::new(),
+                artifacts: Vec::new(),
+                trace: vec![format!("dictation_0rub: local whisper.cpp ({stt_ms}ms, 0 cloud bytes)")],
+            },
+        );
+    });
+}
+
+#[tauri::command]
+fn start_offline_dictation(app: AppHandle, state: State<'_, Arc<AppState>>) {
+    trigger_offline_dictation_internal(app, state.inner().clone(), true);
+}
+
 fn trigger_voice_capture_internal(
     app: AppHandle,
     state: Arc<AppState>,
     use_vad: bool,
     forced_mode: Option<String>,
 ) {
+    let dictation_on = state
+        .config
+        .lock()
+        .map(|c| c.dictation_mode)
+        .unwrap_or(false);
+    if dictation_on && forced_mode.is_none() {
+        trigger_offline_dictation_internal(app, state, use_vad);
+        return;
+    }
     if state.recording.load(Ordering::SeqCst) {
         state.voice_stop.store(true, Ordering::Relaxed);
         return;
@@ -892,6 +1394,9 @@ fn setup_system_tray(app: &AppHandle, state: Arc<AppState>) {
     let Ok(voice_item) = MenuItemBuilder::with_id("voice", "Голосовая команда (Alt+Space)").build(app) else {
         return;
     };
+    let Ok(dictate_item) = MenuItemBuilder::with_id("dictate", "Офлайн-диктовка 0 ₽ (Alt+Shift+Space)").build(app) else {
+        return;
+    };
     let Ok(topup_item) = MenuItemBuilder::with_id("topup", "Пополнить Modelseed (СБП / USDT)").build(app) else {
         return;
     };
@@ -902,7 +1407,7 @@ fn setup_system_tray(app: &AppHandle, state: Arc<AppState>) {
         return;
     };
     let Ok(menu) = MenuBuilder::new(app)
-        .items(&[&show_item, &voice_item, &topup_item, &upd_item, &quit_item])
+        .items(&[&show_item, &voice_item, &dictate_item, &topup_item, &upd_item, &quit_item])
         .build()
     else {
         return;
@@ -945,6 +1450,12 @@ fn setup_system_tray(app: &AppHandle, state: Arc<AppState>) {
                     let _ = w.show();
                 }
                 trigger_voice_capture_internal(app_h.clone(), state.clone(), true, None);
+            }
+            "dictate" => {
+                if let Some(w) = app_h.get_webview_window("main") {
+                    let _ = w.show();
+                }
+                trigger_offline_dictation_internal(app_h.clone(), state.clone(), true);
             }
             "topup" => {
                 let _ = open::that("https://console.modelseed.dev/wallet?utm_source=ru-skydive&utm_campaign=tray");
@@ -1042,23 +1553,42 @@ fn start_background_monitors(app: AppHandle, state: Arc<AppState>) {
         }
     });
 
-    // 4. Zero-Hook Global Hotkey Monitor (Alt+Space 0ms Push-to-Talk + Esc instant stop)
+    // 4. Zero-Hook Global Hotkey Monitor (Alt+Space 0ms Push-to-Talk, Alt+Shift+Space 0 RUB Offline Dictation, Esc stop)
     let app_hk = app;
     let st_hk = state;
     std::thread::spawn(move || {
+        const VK_SHIFT: i32 = 0x10;
         const VK_MENU: i32 = 0x12;
         const VK_SPACE: i32 = 0x20;
         const VK_ESCAPE: i32 = 0x1B;
         let mut alt_space_held = false;
+        let mut alt_shift_space_held = false;
         let mut esc_held = false;
 
         loop {
-            let combo_down = win_native::is_vk_down(VK_MENU) && win_native::is_vk_down(VK_SPACE);
+            let alt_down = win_native::is_vk_down(VK_MENU);
+            let space_down = win_native::is_vk_down(VK_SPACE);
+            let shift_down = win_native::is_vk_down(VK_SHIFT);
+            let dictate_combo = alt_down && shift_down && space_down;
+            let combo_down = alt_down && !shift_down && space_down;
             let ptt_mode = st_hk
                 .config
                 .lock()
                 .map(|c| c.voice_mode != "vad")
                 .unwrap_or(true);
+
+            if dictate_combo && !alt_shift_space_held {
+                alt_shift_space_held = true;
+                if let Some(w) = app_hk.get_webview_window("main") {
+                    let _ = w.show();
+                }
+                trigger_offline_dictation_internal(app_hk.clone(), st_hk.clone(), !ptt_mode);
+            } else if !dictate_combo && alt_shift_space_held {
+                alt_shift_space_held = false;
+                if ptt_mode && st_hk.recording.load(Ordering::SeqCst) {
+                    st_hk.voice_stop.store(true, Ordering::Relaxed);
+                }
+            }
 
             if combo_down && !alt_space_held {
                 alt_space_held = true;
@@ -1742,11 +2272,16 @@ fn main() {
             test_mic,
             toggle_backend,
             toggle_background_mode,
+            toggle_dictation_mode,
+            get_mcp_setup_info,
+            test_mcp_server,
+            run_privacy_shield_test,
             set_hud_size,
             demo_overlay_highlight,
             abort_execution,
             run_text_command,
             toggle_voice_capture,
+            start_offline_dictation,
             get_workflows,
             save_last_as_workflow,
             run_saved_workflow,

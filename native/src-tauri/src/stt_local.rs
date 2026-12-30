@@ -78,6 +78,39 @@ fn download_verified_direct_or_proxy(
 }
 
 const WHISPER_RUSSIAN_PROMPT: &str = "Команды для Windows на русском: Открой калькулятор, блокнот, Excel, Telegram, Ozon, Wildberries, Avito, 1С, Яндекс, X, Twitter. Найди на Озон беспроводные наушники. Создай отчёт о продажах. Нажми кнопку Файл. Напиши пост. Сохрани.";
+const WHISPER_DICTATION_PROMPT_RU: &str = "Обычная диктовка текста на русском языке с правильной пунктуацией: точки, запятые, тире, названия программ Excel, Word, 1С, Telegram, Wildberries, Ozon, Claude Code, Cursor, GitHub, Windows.";
+
+/// Clean offline dictation output: strip bracketed Whisper noise tags, normalize spaces
+/// before Russian punctuation, collapse duplicate whitespace, and trim stray quotes.
+pub fn clean_dictation_transcript(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut skip_bracket = 0u32;
+    for ch in raw.chars() {
+        match ch {
+            '[' => {
+                skip_bracket = skip_bracket.saturating_add(1);
+            }
+            ']' => {
+                skip_bracket = skip_bracket.saturating_sub(1);
+            }
+            _ if skip_bracket == 0 => out.push(ch),
+            _ => {}
+        }
+    }
+    let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut cleaned = collapsed
+        .trim()
+        .trim_matches(|c| c == '"' || c == '«' || c == '»')
+        .trim()
+        .to_string();
+    for punct in [" ,", " .", " !", " ?", " ;", " :"] {
+        let replacement = &punct[1..];
+        while cleaned.contains(punct) {
+            cleaned = cleaned.replace(punct, replacement);
+        }
+    }
+    cleaned
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct LocalSttStatus {
@@ -321,6 +354,46 @@ impl LocalSttManager {
         self.transcribe_wav_ru_with_prompt(wav_bytes, None)
     }
 
+    /// 0 RUB Keyless Offline Dictation transcription: uses natural Russian punctuation prompt
+    /// and cleans Whisper tags/spacing without sending a single byte to any cloud server.
+    pub fn transcribe_wav_dictation_ru(&self, wav_bytes: &[u8]) -> Result<(String, u64), String> {
+        let t0 = Instant::now();
+        let trimmed = trim_wav_silence_16k(wav_bytes);
+        let port = self.ensure_warm()?;
+        let url = format!("http://127.0.0.1:{port}/inference");
+
+        let part = reqwest::blocking::multipart::Part::bytes(trimmed)
+            .file_name("dictation.wav")
+            .mime_str("audio/wav")
+            .map_err(|e| e.to_string())?;
+        let form = reqwest::blocking::multipart::Form::new()
+            .part("file", part)
+            .text("response_format", "json")
+            .text("language", "ru")
+            .text("temperature", "0.0")
+            .text("prompt", WHISPER_DICTATION_PROMPT_RU.to_string());
+
+        let resp = shared_http_client()
+            .post(&url)
+            .timeout(Duration::from_secs(18))
+            .multipart(form)
+            .send()
+            .map_err(|e| format!("Ошибка локального STT: {e}"))?;
+
+        if !resp.status().is_success() {
+            return Err(format!("Локальный STT вернул HTTP {}", resp.status().as_u16()));
+        }
+        let val: serde_json::Value = resp
+            .json()
+            .map_err(|e| format!("Некорректный JSON от whisper-server: {e}"))?;
+        let raw_text = val.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        let text = clean_dictation_transcript(raw_text);
+        if is_whisper_hallucination_ru(&text) {
+            return Err("Речь не распознана — говорите чуть ближе к микрофону.".into());
+        }
+        Ok((text, t0.elapsed().as_millis() as u64))
+    }
+
     pub fn transcribe_wav_ru_with_prompt(
         &self,
         wav_bytes: &[u8],
@@ -518,5 +591,21 @@ mod tests {
         assert!(!is_whisper_hallucination_ru("Открой калькулятор"));
         assert!(!is_whisper_hallucination_ru("Создай отчёт в Excel"));
         assert!(!is_whisper_hallucination_ru("Напиши сообщение в Telegram"));
+    }
+
+    #[test]
+    fn dictation_transcript_cleaner_strips_tags_and_fixes_punctuation() {
+        assert_eq!(
+            clean_dictation_transcript("  [Музыка] Привет , отправь отчёт в 1С .  "),
+            "Привет, отправь отчёт в 1С."
+        );
+        assert_eq!(
+            clean_dictation_transcript("[BLANK_AUDIO]"),
+            ""
+        );
+        assert_eq!(
+            clean_dictation_transcript("  Сделай сводную таблицу   в Excel ! "),
+            "Сделай сводную таблицу в Excel!"
+        );
     }
 }

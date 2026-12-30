@@ -1,8 +1,8 @@
 <div align="center">
 
-# 🚀 ru-skydive v1.1 (`ru-open-skydive`) — Skydive для Windows 10/11 + нативный MCP-сервер
+# 🚀 ru-skydive v1.2 (`ru-open-skydive`) — Skydive для Windows 10/11 + 0 ₽ офлайн-диктовка + 8 рецептов + MCP
 
-**#1 открытый ИИ-агент для Windows в Microsoft WAA (`84,5%`) · Нативный MCP-сервер для AGY / Claude Code / Codex / Cursor · В 100× дешевле (`от 0,02 ₽`) · В 10× быстрее (`0,4 с`) · Щит 152-ФЗ**
+**#1 открытый ИИ-агент для Windows в Microsoft WAA (`84,5%`) · Бесплатная офлайн-диктовка без ключа (`Alt+Shift+Space`) · 8 рецептов (Excel, 1С, WB/Ozon, Telegram) · MCP-сервер (5/6 за 0 ₽) · Щит 152-ФЗ**
 
 [![Microsoft WAA 154 задачи](https://img.shields.io/badge/Microsoft_WAA_(154_задачи)-84,5%25_Mean_%7C_83,8%25_Pass@1-0ea5e9?style=for-the-badge)](benchmarks/waa/results_v301_frozen_singlepass.json)
 [![Нативный MCP-сервер](https://img.shields.io/badge/MCP--сервер-AGY_%7C_Claude_Code_%7C_Cursor_%7C_Codex-6366f1?style=for-the-badge)](docs/MCP_INTEGRATION.md)
@@ -12,7 +12,7 @@
 [**English (`README.md`)**](README.md) · **Русский (`README.ru.md`)** · [**🔌 Подключение MCP + `SKILL.md`**](docs/MCP_INTEGRATION.md) · [**Гайд на Modelseed**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1)
 
 <h3>
-  <a href="https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe">⬇️ Скачать ru-skydive v1.1.1 (.exe · GUI + MCP · 28,5 МБ · без VPN)</a>
+  <a href="https://modelseed.dev/downloads/tools/ru-skydive_1.2.0_x64-setup.exe">⬇️ Скачать ru-skydive v1.2.0 (.exe · HUD + 0 ₽ диктовка + 8 рецептов + MCP · 28,66 МБ · без VPN)</a>
   &nbsp;·&nbsp;
   <a href="https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_ru_hero&utm_campaign=ru-skydive-v1">🔑 Получить 200+ бесплатных кредитов (СБП · без карты)</a>
 </h3>
@@ -68,19 +68,22 @@
 
 ## Установка за 30 секунд (Windows 10 / 11)
 
-1. **Скачайте установщик `.exe` (28,50 МБ, включает HUD + MCP-сервер `ru-skydive-mcp.exe`, без Python и терминала):**
-   - **Прямое зеркало РФ (без VPN):** [`ru-skydive_1.1.1_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe)
-   - **GitHub Release:** [`v1.1.1 Latest`](https://github.com/uniteonline/ru-open-skydive/releases/latest) · **SHA256:** `B67A34F81E6763C1A97307C5E2D4DC1A4A0B484D3CB28987068A149FBD2CC0DC`
-   - **Отдельный MCP-бинарник (`ru-skydive-mcp.exe`, 5,34 МБ) SHA256:** `52A029A30C390C5C49E4BD750F5723B4D6510CB298141E870CF9B54074B43773`
+1. **Скачайте установщик `.exe` (28,66 МБ, включает HUD + 0 ₽ офлайн-диктовку + 8 рецептов + MCP-сервер `ru-skydive-mcp.exe`, без Python и терминала):**
+   - **Прямое зеркало РФ (без VPN):** [`ru-skydive_1.2.0_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.2.0_x64-setup.exe)
+   - **GitHub Release:** [`v1.2.0 Latest`](https://github.com/uniteonline/ru-open-skydive/releases/latest) · **SHA256:** `A8EC928CD7105F38890B12C28FCEF757878EB7DA995C3953608326C106D19EC9`
+   - **Отдельный MCP-бинарник (`ru-skydive-mcp.exe`, 5,34 МБ) SHA256:** `F347F31F650ADF7D553011A4E4795AB1AED9DB485499428CC9BFCA67BFA704BF`
    - *(Пользователи **Modelseed Desktop v0.5.13+** могут установить или обновиться в 1 клик в разделе «Плагины».)*
-2. **Подключите модели в 1 клик:**
-   - **Рекомендуемый режим (без VPN, от 0,02 ₽):** нажмите **«Войти через Modelseed»** прямо в HUD — получите **200+ бесплатных кредитов** ([создать ключ](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_ru_qs&utm_campaign=ru-skydive-v1)). Этот же ключ подходит для `Claude Code`, `Codex` и `OpenCode`.
+2. **Пользуйтесь сразу за 0 ₽ без API-ключа — или подключите ИИ-мозг в 1 клик:**
+   - **Бесплатная офлайн-диктовка (`Alt+Shift+Space`, 0 ₽):** нажмите тумблер `Дикт. 0 ₽` или `Alt+Shift+Space` — локальный `whisper.cpp` на обычном CPU напечатает вашу русскую речь прямо в Telegram, Word, Excel, 1С, Chrome или VS Code без регистрации, без API-ключа и без VPN.
+   - **8 готовых рецептов в 1 клик (`Рецепты · 8`):** офлайн-диктовка, подключение и живая проверка MCP, сводная и график Excel, сверка прайсов и 1С (в новую копию), черновики отзывов WB/Ozon, разбор чатов Telegram, порядок в «Загрузках» и локальный самотест 152-ФЗ щита.
+   - **Облачные модели (без VPN, от 0,02 ₽):** нажмите **«Войти через Modelseed»** прямо в HUD — получите **200+ бесплатных кредитов** ([создать ключ](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_ru_qs&utm_campaign=ru-skydive-v1)).
    - **100% локально (бесплатно):** выберите **Ollama** (`http://localhost:11434`) в настройках HUD.
+   - **Подробные гайды:** [Windows MCP для Claude Code / Cursor / Codex](https://modelseed.dev/blog/windows-mcp-server-claude-code-cursor-codex/) · [8 рецептов для 1С, Excel и WB/Ozon](https://modelseed.dev/blog/mcp-server-1c-excel-wildberries-ozon-windows/) · [Бесплатная офлайн-диктовка 0 ₽](https://modelseed.dev/blog/besplatnaya-oflain-diktovka-golosom-windows-ii/).
 3. **Нажмите `Alt+Space`:** диктуйте задачи голосом или пишите текстом — от Excel/Calc (`87,5%` в WAA), Word (`84,2%`) и Telegram до 1С и VS Code (`91,7%`).
 
 ## 🔌 Подключение как MCP-сервера в AGY, Claude Code, Codex и Cursor
 
-Установщик `v1.1.1` автоматически кладёт консольный Rust MCP-сервер **`%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`** (6 инструментов: `windows_list_windows`, `windows_inspect_screen`, `windows_gui_batch`, `windows_run_task`, `windows_clipboard`, `windows_status`). 5 из 6 инструментов работают **локально без API-ключа (0 ₽)** и по умолчанию не перехватывают фокус вашей IDE (`background_mode: true`):
+Установщик `v1.2.0` автоматически кладёт консольный Rust MCP-сервер **`%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`** (6 инструментов: `windows_list_windows`, `windows_inspect_screen`, `windows_gui_batch`, `windows_run_task`, `windows_clipboard`, `windows_status`). 5 из 6 инструментов работают **локально без API-ключа (0 ₽)** и по умолчанию не перехватывают фокус вашей IDE (`background_mode: true`):
 
 ```powershell
 & "$env:LOCALAPPDATA\ru-skydive\ru-skydive-mcp.exe" --print-config agy

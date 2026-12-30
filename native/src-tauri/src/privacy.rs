@@ -81,6 +81,21 @@ pub struct PrivacyVerdict {
     pub reason_ru: String,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct PrivacyCheckSample {
+    pub label: String,
+    pub blocked_or_confirmed: bool,
+    pub rule: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PrivacyDiagnosticReport {
+    pub blocked_window_rules_count: usize,
+    pub risky_keywords_count: usize,
+    pub all_checks_passed: bool,
+    pub samples: Vec<PrivacyCheckSample>,
+}
+
 #[derive(Debug, Clone)]
 pub struct PrivacyGuard {
     blocked_windows: Vec<String>,
@@ -158,6 +173,65 @@ impl PrivacyGuard {
         }
         (false, String::new())
     }
+
+    pub fn blocked_rules_count(&self) -> usize {
+        self.blocked_windows.len()
+    }
+
+    pub fn risky_keywords_count(&self) -> usize {
+        self.risky_keywords.len()
+    }
+
+    /// Run a 100% local, zero-network self-test of 152-FZ window shielding and
+    /// destructive/financial action confirmation rules.
+    pub fn run_diagnostic_self_test(&self) -> PrivacyDiagnosticReport {
+        let blocked_probes = [
+            "СберБанк Онлайн — Google Chrome",
+            "Т-Банк Бизнес — Яндекс Браузер",
+            "ВТБ Онлайн — Личный кабинет",
+            "Госуслуги — Подтверждение входа",
+            "КриптоПро CSP — Электронная подпись",
+            "Bitwarden Vault",
+        ];
+        let mut samples = Vec::new();
+        let mut all_ok = true;
+        for title in blocked_probes {
+            let v = self.can_capture(title);
+            let blocked = !v.allowed;
+            if !blocked {
+                all_ok = false;
+            }
+            samples.push(PrivacyCheckSample {
+                label: title.to_string(),
+                blocked_or_confirmed: blocked,
+                rule: v.matched_rule.unwrap_or_else(|| "missed".into()),
+            });
+        }
+        let (c1, r1) = self.needs_confirmation("click", "Провести документ и отправить платёж", "1С:Бухгалтерия", false);
+        if !c1 {
+            all_ok = false;
+        }
+        samples.push(PrivacyCheckSample {
+            label: "1С: Провести документ / отправить платёж".into(),
+            blocked_or_confirmed: c1,
+            rule: if c1 { r1 } else { "missed".into() },
+        });
+        let excel_v = self.can_capture("Прайс_2026.xlsx - Excel");
+        if !excel_v.allowed {
+            all_ok = false;
+        }
+        samples.push(PrivacyCheckSample {
+            label: "Прайс_2026.xlsx - Excel (безопасное окно)".into(),
+            blocked_or_confirmed: excel_v.allowed,
+            rule: if excel_v.allowed { "разрешено".into() } else { "ложный блок".into() },
+        });
+        PrivacyDiagnosticReport {
+            blocked_window_rules_count: self.blocked_rules_count(),
+            risky_keywords_count: self.risky_keywords_count(),
+            all_checks_passed: all_ok,
+            samples,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -184,5 +258,15 @@ mod tests {
         assert!(risky_1c);
         let (safe, _) = guard.needs_confirmation("type_ru", "SSD 2 ТБ", "Поиск на Ozon", false);
         assert!(!safe);
+    }
+
+    #[test]
+    fn diagnostic_self_test_passes_locally_with_zero_network() {
+        let guard = PrivacyGuard::new(&[], &[]);
+        let report = guard.run_diagnostic_self_test();
+        assert!(report.all_checks_passed);
+        assert!(report.blocked_window_rules_count >= 40);
+        assert!(report.risky_keywords_count >= 15);
+        assert_eq!(report.samples.len(), 8);
     }
 }

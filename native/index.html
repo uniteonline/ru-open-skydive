@@ -57,6 +57,11 @@
               <span id="bg-mode-text">Фон · Выкл</span>
             </button>
 
+            <button id="dictation-btn" class="meta-pill dictation-pill" aria-label="Офлайн-диктовка 0 рублей" aria-pressed="false" title="0 ₽ Офлайн-диктовка без API-ключа (Alt+Shift+Space): при включении Alt+Space печатает вашу речь напрямую в активное окно Windows">
+              <span class="dict-dot"></span>
+              <span id="dictation-text">Дикт. 0 ₽</span>
+            </button>
+
             <button id="backend-btn" class="meta-pill engine cua" aria-label="Переключить движок" title="Движок: CUA v0.87 + UIA / Фон CUA / Win32">
               <span id="backend-text">CUA+UIA</span>
             </button>
@@ -111,20 +116,20 @@
           </div>
         </div>
 
-        <!-- Row 3: Quick Actions & Macros -->
+        <!-- Row 3: Quick Actions, 8 Recipes & Macros -->
         <footer class="chips-row">
           <div class="chips-group">
-            <button class="quick-chip" data-cmd="Создай отчёт о продажах за декабрь 2026: Москва 1250000 руб (42 сделки), Санкт-Петербург 890000 руб (31 сделка), Казань 540000 руб (19 сделок), Екатеринбург 410000 руб (15 сделок). Посчитай итоги и средний чек.">
-              Отчёт Excel
+            <button id="recipes-btn" class="recipes-btn" title="8 готовых сценариев для Windows: офлайн-диктовка 0 ₽, MCP, Excel, 1С, WB/Ozon, Telegram, 152-ФЗ">
+              Рецепты <span class="count-badge accent">8</span>
             </button>
-            <button class="quick-chip" data-cmd="Создай коммерческое предложение в Word (.docx) для ООО «Вектор» на внедрение ИИ-ассистента с 3 тарифами">
-              КП в Word
+            <button id="quick-dictate-btn" class="quick-chip accent-chip" title="Запустить 0 ₽ офлайн-диктовку в активное окно (Alt+Shift+Space · без API-ключа)">
+              Диктовка 0 ₽
             </button>
-            <button class="quick-chip" data-mode="ask_screen" data-cmd="Объясни содержимое или ошибку на текущем экране и напиши конкретные шаги по-русски">
-              Объяснить экран
+            <button id="quick-mcp-btn" class="quick-chip" title="Подключить ru-skydive-mcp.exe к Claude Code / Cursor / Codex (5 из 6 инструментов бесплатно)">
+              MCP Claude/Cursor
             </button>
-            <button class="quick-chip" data-cmd="Помоги написать сообщение в Telegram">
-              Telegram
+            <button class="quick-chip" data-cmd="Проанализируй открытую таблицу Excel или Calc, создай на новом листе сводную таблицу с итогами и аккуратный график, не изменяя исходные данные.">
+              Excel / 1С
             </button>
           </div>
 
@@ -132,9 +137,55 @@
             <button id="workflows-btn" class="macro-btn" title="Сохранённые 0-токен макросы">
               Макросы <span id="workflows-count" class="count-badge">0</span>
             </button>
-            <span class="hotkey-hint">Alt+Space · Esc</span>
+            <span class="hotkey-hint" title="Alt+Space — голос ИИ · Alt+Shift+Space — офлайн-диктовка 0 ₽ · Esc — стоп">Alt+Space · Shift=0₽</span>
           </div>
         </footer>
+
+        <!-- ==================== DRAWER: 8 RUSSIAN 1-CLICK RECIPES ==================== -->
+        <section id="recipes-drawer" class="drawer recipes-drawer hidden">
+          <div class="drawer-head">
+            <div class="drawer-title">Готовые рецепты в 1 клик <span class="muted">(Windows · РФ · 152-ФЗ)</span></div>
+            <button id="close-recipes-btn" class="icon-btn xs" aria-label="Закрыть рецепты" title="Закрыть">✕</button>
+          </div>
+          <div id="recipes-grid" class="recipes-grid"></div>
+        </section>
+
+        <!-- ==================== DRAWER: 1-CLICK MCP SETUP & SELF-TEST ==================== -->
+        <section id="mcp-drawer" class="drawer mcp-drawer hidden">
+          <div class="drawer-head">
+            <div class="drawer-title">Windows MCP-сервер <span class="muted">(5 из 6 инструментов локально · 0 ₽ · без Node/Python)</span></div>
+            <div class="result-actions">
+              <button id="mcp-back-recipes-btn" class="mini-action" type="button">← Рецепты</button>
+              <button id="close-mcp-btn" class="icon-btn xs" aria-label="Закрыть MCP" title="Закрыть">✕</button>
+            </div>
+          </div>
+
+          <div class="mcp-status-row">
+            <span id="mcp-bin-badge" class="mini-tag">Проверка…</span>
+            <code id="mcp-bin-path" class="mcp-path-code">ru-skydive-mcp.exe</code>
+            <button id="mcp-test-btn" class="btn-lime xs" type="button">Проверить MCP</button>
+          </div>
+
+          <div class="mcp-blocks">
+            <div class="mcp-block">
+              <div class="mcp-block-head">
+                <span>1. Claude Code CLI (1 команда в терминале)</span>
+                <button id="copy-mcp-claude-btn" class="mini-action" type="button">Копировать</button>
+              </div>
+              <pre id="mcp-claude-code" class="mcp-code-pre"></pre>
+            </div>
+
+            <div class="mcp-block">
+              <div class="mcp-block-head">
+                <span>2. Cursor / Antigravity / Codex (<code>mcp.json</code>)</span>
+                <button id="copy-mcp-json-btn" class="mini-action" type="button">Копировать JSON</button>
+              </div>
+              <pre id="mcp-cursor-json" class="mcp-code-pre"></pre>
+            </div>
+          </div>
+
+          <div id="mcp-test-feedback" class="feedback-line hidden"></div>
+        </section>
 
         <!-- ==================== DRAWER: UPDATE NOTIFICATION PROMPT ==================== -->
         <section id="update-drawer" class="drawer update-drawer hidden">
@@ -392,6 +443,10 @@
                 <label class="toggle-check">
                   <input id="cfg-background-mode" type="checkbox" />
                   <span>Фоновый режим (не перехватывать мышь, клавиатуру и фокус окон)</span>
+                </label>
+                <label class="toggle-check">
+                  <input id="cfg-dictation-mode" type="checkbox" />
+                  <span>Режим 0 ₽ офлайн-диктовки (Alt+Space печатает текст напрямую в активное окно без API-ключа)</span>
                 </label>
                 <label class="toggle-check">
                   <input id="cfg-enable-overlay" type="checkbox" checked />

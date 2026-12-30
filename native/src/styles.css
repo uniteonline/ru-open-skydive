@@ -1083,3 +1083,180 @@ html, body {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+/* ==================== v1.2.0: 0 RUB DICTATION, 8 RECIPES & MCP DRAWER ==================== */
+.dictation-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dict-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background 0.15s ease;
+}
+.dictation-pill.active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: #a7f3d0;
+}
+.dictation-pill.active .dict-dot {
+  background: var(--accent);
+}
+
+.recipes-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: #a7f3d0;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.13s ease, border-color 0.13s ease;
+}
+.recipes-btn:hover,
+.recipes-btn.active {
+  background: rgba(52, 211, 153, 0.22);
+  border-color: rgba(52, 211, 153, 0.52);
+}
+.count-badge.accent {
+  background: rgba(52, 211, 153, 0.24);
+  color: #d1fae5;
+}
+.quick-chip.accent-chip {
+  border-color: rgba(52, 211, 153, 0.28);
+  color: #bbf7d0;
+}
+
+.recipes-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  overflow-y: auto;
+  max-height: 214px;
+  padding-right: 2px;
+}
+.recipe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.13s ease, border-color 0.13s ease;
+}
+.recipe-card:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-hover);
+}
+.recipe-card.accent-card {
+  border-color: rgba(52, 211, 153, 0.22);
+  background: rgba(52, 211, 153, 0.055);
+}
+.recipe-card.accent-card:hover {
+  background: rgba(52, 211, 153, 0.11);
+  border-color: rgba(52, 211, 153, 0.42);
+}
+.recipe-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.recipe-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recipe-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+  color: var(--text-sub);
+}
+.recipe-badge.accent {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: #a7f3d0;
+}
+.recipe-card-sub {
+  font-size: 11px;
+  color: var(--text-sub);
+  line-height: 1.32;
+}
+
+.mcp-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+}
+.mini-tag.ok {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: #a7f3d0;
+}
+.mcp-path-code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-sub);
+  user-select: text;
+}
+.mcp-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mcp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mcp-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-sub);
+  font-weight: 500;
+}
+.mcp-code-pre {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-input);
+  color: #d1fae5;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.38;
+  overflow-x: auto;
+  max-height: 82px;
+  user-select: text;
+}
