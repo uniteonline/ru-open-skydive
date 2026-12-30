@@ -15,7 +15,7 @@
 **English** · [**🇷🇺 Русская версия (`README.ru.md`)**](README.ru.md) · [**🔌 MCP Server & `SKILL.md` Guide**](docs/MCP_INTEGRATION.md) · [**🇷🇺 Скачать .exe без VPN**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-skydive-v1)
 
 <h3>
-  <a href="https://github.com/uniteonline/ru-open-skydive/releases/latest">⬇️ Download v1.1.0 Windows Installer (.exe · GUI + MCP · 28.5 MB)</a>
+  <a href="https://github.com/uniteonline/ru-open-skydive/releases/latest">⬇️ Download v1.1.1 Windows Installer (.exe · GUI + MCP · 28.5 MB)</a>
   &nbsp;·&nbsp;
   <a href="https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_hero&utm_campaign=ru-skydive-v1">🔑 Get Free API Key (200+ Credits · No Card / No VPN)</a>
 </h3>
@@ -64,8 +64,8 @@ When OpenAI's holiday ChatGPT Plus preview expires (**Jan 2, 2027**), official S
 
 ## Quick Start (30 Seconds)
 
-1. **Download & Install:** Grab [`ru-skydive_1.1.0_x64-setup.exe`](https://github.com/uniteonline/ru-open-skydive/releases/latest) (`28.50 MiB` · Windows 10/11 x64 · bundles both `ru-skydive.exe` HUD and `ru-skydive-mcp.exe` MCP server · zero Python/Node/CMD needed).
-   - **Russia Direct No-VPN Mirror:** [`https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe)
+1. **Download & Install:** Grab [`ru-skydive_1.1.1_x64-setup.exe`](https://github.com/uniteonline/ru-open-skydive/releases/latest) (`28.49 MiB` · Windows 10/11 x64 · bundles both `ru-skydive.exe` HUD and `ru-skydive-mcp.exe` MCP server · offline Whisper Modelseed runtime-proxy fallback + SHA-256 verification · zero Python/Node/CMD needed).
+   - **Russia Direct No-VPN Mirror:** [`https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe) · **SHA256:** `B67A34F81E6763C1A97307C5E2D4DC1A4A0B484D3CB28987068A149FBD2CC0DC`
    - **Installer SHA256:** `DEEF69FC0EEBE748E7931C8334C84808810D5407BC0893E227785B3A2CADA01E`
    - **Standalone MCP Binary (`ru-skydive-mcp.exe`, `5.34 MiB`) SHA256:** `52A029A30C390C5C49E4BD750F5723B4D6510CB298141E870CF9B54074B43773`
 2. **Connect Your Brain (1 Click):**
@@ -75,7 +75,7 @@ When OpenAI's holiday ChatGPT Plus preview expires (**Jan 2, 2027**), official S
 
 ## 🔌 Use as a Native Windows MCP Server (AGY · Claude Code · Codex · Cursor)
 
-`v1.1.0` ships **`ru-skydive-mcp.exe`** (installed automatically at `%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`) — a zero-dependency native Rust JSON-RPC 2.0 `stdio` MCP server exposing 6 first-principles Windows tools (`windows_list_windows`, `windows_inspect_screen`, `windows_gui_batch`, `windows_run_task`, `windows_clipboard`, `windows_status`):
+`v1.1.1` ships **`ru-skydive-mcp.exe`** (installed automatically at `%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`) — a zero-dependency native Rust JSON-RPC 2.0 `stdio` MCP server exposing 6 first-principles Windows tools (`windows_list_windows`, `windows_inspect_screen`, `windows_gui_batch`, `windows_run_task`, `windows_clipboard`, `windows_status`):
 
 ```json
 {
@@ -135,7 +135,7 @@ Full unedited single-pass Pass@1 evaluation on the official `microsoft/WindowsAg
 ## 🇷🇺 Для пользователей из России и СНГ (без VPN и зарубежной карты)
 
 - **Полная русская документация в репозитории:** [**`README.ru.md`**](README.ru.md)
-- **Скачать установщик Windows 10/11 (`.exe`, 28,5 МБ, GUI + MCP):** [Зеркало Modelseed без VPN](https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe) · [GitHub Release v1.1.0](https://github.com/uniteonline/ru-open-skydive/releases/latest)
+- **Скачать установщик Windows 10/11 (`.exe`, 28,5 МБ, GUI + MCP):** [Зеркало Modelseed без VPN](https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe) · [GitHub Release v1.1.1](https://github.com/uniteonline/ru-open-skydive/releases/latest)
 - **Подключить как MCP-сервер к AGY / Claude Code / Codex / Cursor:** [**`docs/MCP_INTEGRATION.md`**](docs/MCP_INTEGRATION.md) · [**`skills/ru-skydive/SKILL.md`**](skills/ru-skydive/SKILL.md)
 - **Без лимитов OpenAI Skydive и в 100× дешевле `$200/мес`:** единый ключ [**Modelseed**](https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1) работает напрямую через московский узел `ruapi.modelseed.dev` (оплата СБП / USDT, 200+ бесплатных кредитов на старт — хватит на 200+ команд). Тем же ключом можно пользоваться в `Claude Code`, `Codex` и `OpenCode`.
 - **Подробный обзор, цены и гайд по Windows 10/11 и 1С:** [modelseed.dev — Skydive для Windows 10/11](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1)

@@ -12,7 +12,7 @@
 [**English (`README.md`)**](README.md) · **Русский (`README.ru.md`)** · [**🔌 Подключение MCP + `SKILL.md`**](docs/MCP_INTEGRATION.md) · [**Гайд на Modelseed**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1)
 
 <h3>
-  <a href="https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe">⬇️ Скачать ru-skydive v1.1 (.exe · GUI + MCP · 28,5 МБ · без VPN)</a>
+  <a href="https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe">⬇️ Скачать ru-skydive v1.1.1 (.exe · GUI + MCP · 28,5 МБ · без VPN)</a>
   &nbsp;·&nbsp;
   <a href="https://console.modelseed.dev/sign-up?model=ru-open-skydive&tool=ru-open-skydive&utm_source=github&utm_medium=readme_ru_hero&utm_campaign=ru-skydive-v1">🔑 Получить 200+ бесплатных кредитов (СБП · без карты)</a>
 </h3>
@@ -69,8 +69,8 @@
 ## Установка за 30 секунд (Windows 10 / 11)
 
 1. **Скачайте установщик `.exe` (28,50 МБ, включает HUD + MCP-сервер `ru-skydive-mcp.exe`, без Python и терминала):**
-   - **Прямое зеркало РФ (без VPN):** [`ru-skydive_1.1.0_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe)
-   - **GitHub Release:** [`v1.1.0 Latest`](https://github.com/uniteonline/ru-open-skydive/releases/latest) · **SHA256:** `DEEF69FC0EEBE748E7931C8334C84808810D5407BC0893E227785B3A2CADA01E`
+   - **Прямое зеркало РФ (без VPN):** [`ru-skydive_1.1.1_x64-setup.exe`](https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe)
+   - **GitHub Release:** [`v1.1.1 Latest`](https://github.com/uniteonline/ru-open-skydive/releases/latest) · **SHA256:** `B67A34F81E6763C1A97307C5E2D4DC1A4A0B484D3CB28987068A149FBD2CC0DC`
    - **Отдельный MCP-бинарник (`ru-skydive-mcp.exe`, 5,34 МБ) SHA256:** `52A029A30C390C5C49E4BD750F5723B4D6510CB298141E870CF9B54074B43773`
    - *(Пользователи **Modelseed Desktop v0.5.13+** могут установить или обновиться в 1 клик в разделе «Плагины».)*
 2. **Подключите модели в 1 клик:**
@@ -80,7 +80,7 @@
 
 ## 🔌 Подключение как MCP-сервера в AGY, Claude Code, Codex и Cursor
 
-Установщик `v1.1.0` автоматически кладёт консольный Rust MCP-сервер **`%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`** (6 инструментов: `windows_list_windows`, `windows_inspect_screen`, `windows_gui_batch`, `windows_run_task`, `windows_clipboard`, `windows_status`). 5 из 6 инструментов работают **локально без API-ключа (0 ₽)** и по умолчанию не перехватывают фокус вашей IDE (`background_mode: true`):
+Установщик `v1.1.1` автоматически кладёт консольный Rust MCP-сервер **`%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`** (6 инструментов: `windows_list_windows`, `windows_inspect_screen`, `windows_gui_batch`, `windows_run_task`, `windows_clipboard`, `windows_status`). 5 из 6 инструментов работают **локально без API-ключа (0 ₽)** и по умолчанию не перехватывают фокус вашей IDE (`background_mode: true`):
 
 ```powershell
 & "$env:LOCALAPPDATA\ru-skydive\ru-skydive-mcp.exe" --print-config agy

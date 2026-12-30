@@ -11,13 +11,13 @@
 Choose either option:
 
 - **Option A — Full Windows Installer (Recommended, includes GUI + MCP + offline PP-OCRv5 + CUA driver):**
-  Download and run [`ru-skydive_1.1.0_x64-setup.exe`](https://github.com/uniteonline/ru-open-skydive/releases/tag/v1.1.0) (Russia direct no-VPN mirror: `https://modelseed.dev/downloads/tools/ru-skydive_1.1.0_x64-setup.exe`).
+  Download and run [`ru-skydive_1.1.1_x64-setup.exe`](https://github.com/uniteonline/ru-open-skydive/releases/tag/v1.1.1) (Russia direct no-VPN mirror: `https://modelseed.dev/downloads/tools/ru-skydive_1.1.1_x64-setup.exe`).
   The MCP server is installed automatically right next to the app at:
   ```text
   %LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe
   ```
 - **Option B — Standalone MCP Binary:**
-  Download `ru-skydive-mcp.exe` directly from [GitHub Releases `v1.1.0`](https://github.com/uniteonline/ru-open-skydive/releases/tag/v1.1.0) (if placed alongside `resources/ocr/`, offline 40ms PP-OCRv5 activates automatically).
+  Download `ru-skydive-mcp.exe` directly from [GitHub Releases `v1.1.1`](https://github.com/uniteonline/ru-open-skydive/releases/tag/v1.1.1) (if placed alongside `resources/ocr/`, offline 40ms PP-OCRv5 activates automatically).
 - **Option C — Build from Source (Rust):**
   ```powershell
   cd native/src-tauri
@@ -140,10 +140,10 @@ Supported variables:
 
 ## 🇷🇺 Руководство на русском
 
-`ru-skydive-mcp.exe` — нативный консольный **MCP-сервер (JSON-RPC 2.0 over stdio)** на Rust, который входит в состав установщика `ru-skydive v1.1.0` и позволяет подключить движок управления Windows (`#1` среди open-source в Microsoft Windows Agent Arena — `84,5%`) напрямую в **Antigravity (AGY)**, **Claude Code**, **Codex CLI**, **Cursor**, **Windsurf** и **Cline**.
+`ru-skydive-mcp.exe` — нативный консольный **MCP-сервер (JSON-RPC 2.0 over stdio)** на Rust, который входит в состав установщика `ru-skydive v1.1.1` и позволяет подключить движок управления Windows (`#1` среди open-source в Microsoft Windows Agent Arena — `84,5%`) напрямую в **Antigravity (AGY)**, **Claude Code**, **Codex CLI**, **Cursor**, **Windsurf** и **Cline**.
 
 ### Быстрый старт (30 секунд)
-1. Установите `ru-skydive_1.1.0_x64-setup.exe` (или обновите плагин в Modelseed Desktop) — рядом с `ru-skydive.exe` появится `%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`.
+1. Установите `ru-skydive_1.1.1_x64-setup.exe` (или обновите плагин в Modelseed Desktop) — рядом с `ru-skydive.exe` появится `%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`.
 2. Сгенерируйте готовый JSON-конфиг:
    ```powershell
    & "$env:LOCALAPPDATA\ru-skydive\ru-skydive-mcp.exe" --print-config agy

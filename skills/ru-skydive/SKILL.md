@@ -54,7 +54,7 @@ Follow this progression from cheapest & safest to richest:
 
 ## Quick Setup for MCP Clients
 
-Run `ru-skydive-mcp.exe --print-config <agy|claude|cursor|codex>` after installing `ru-skydive_1.1.0_x64-setup.exe` (installed at `%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`).
+Run `ru-skydive-mcp.exe --print-config <agy|claude|cursor|codex>` after installing `ru-skydive_1.1.1_x64-setup.exe` (installed at `%LOCALAPPDATA%\ru-skydive\ru-skydive-mcp.exe`).
 
 - **Antigravity (AGY) / Cursor / Windsurf / Cline**:
   ```json
