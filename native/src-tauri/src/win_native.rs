@@ -385,7 +385,7 @@ mod imp {
     use std::ffi::c_void;
     use std::mem::size_of;
     use windows::core::{BSTR, VARIANT};
-    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT};
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Dwm::{
         DwmGetWindowAttribute, DwmSetWindowAttribute, DWMSBT_TRANSIENTWINDOW,
         DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
@@ -431,8 +431,9 @@ mod imp {
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetAncestor, GetCursorPos, GetForegroundWindow, GetSystemMetrics,
         GetWindowRect, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow, IsWindowVisible,
-        SetCursorPos, SetForegroundWindow, SetWindowDisplayAffinity, ShowWindow, WindowFromPoint,
-        GA_ROOT, SM_CXSCREEN, SM_CYSCREEN, SW_RESTORE, WDA_EXCLUDEFROMCAPTURE,
+        SendMessageTimeoutW, SetCursorPos, SetForegroundWindow, SetWindowDisplayAffinity,
+        ShowWindow, WindowFromPoint, GA_ROOT, SMTO_ABORTIFHUNG, SM_CXSCREEN, SM_CYSCREEN,
+        SW_RESTORE, WDA_EXCLUDEFROMCAPTURE, WM_SETTEXT,
     };
 
     pub fn enable_dpi_awareness() {
@@ -680,13 +681,32 @@ mod imp {
         Ok(())
     }
 
-    /// Checks whether a window handle currently exists on `WinSta0\SkydiveBg` (isolated hidden desktop).
+    /// Checks whether a top-level window handle truly resides on `WinSta0\SkydiveBg` (NOT `WinSta0\Default`).
+    /// Note: Win32 `IsWindow()` is Window-Station-global (returns true across desktops!), whereas
+    /// `EnumWindows()` strictly enumerates ONLY windows belonging to the calling thread's desktop.
     pub fn is_window_on_hidden_desktop(hwnd_raw: isize) -> bool {
         if hwnd_raw == 0 {
             return false;
         }
         with_desktop_context(true, || unsafe {
-            IsWindow(HWND(hwnd_raw as *mut c_void)).as_bool()
+            struct Ctx {
+                target: isize,
+                found: bool,
+            }
+            unsafe extern "system" fn enum_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+                let ctx = &mut *(lparam.0 as *mut Ctx);
+                if hwnd.0 as isize == ctx.target {
+                    ctx.found = true;
+                    return BOOL(0);
+                }
+                BOOL(1)
+            }
+            let mut ctx = Ctx {
+                target: hwnd_raw,
+                found: false,
+            };
+            let _ = EnumWindows(Some(enum_cb), LPARAM(&mut ctx as *mut Ctx as isize));
+            ctx.found
         })
     }
 
@@ -1568,14 +1588,24 @@ mod imp {
             if hwnd.0.is_null() {
                 return (0, String::new());
             }
+            let title = get_window_title(hwnd.0 as isize);
+            (hwnd.0 as isize, title)
+        }
+    }
+
+    pub fn get_window_title(hwnd_raw: isize) -> String {
+        if hwnd_raw == 0 {
+            return String::new();
+        }
+        unsafe {
+            let hwnd = HWND(hwnd_raw as *mut c_void);
             let len = GetWindowTextLengthW(hwnd);
             if len <= 0 {
-                return (hwnd.0 as isize, String::new());
+                return String::new();
             }
             let mut buf = vec![0u16; (len + 1) as usize];
             let copied = GetWindowTextW(hwnd, &mut buf);
-            let title = String::from_utf16_lossy(&buf[..copied as usize]);
-            (hwnd.0 as isize, title)
+            String::from_utf16_lossy(&buf[..copied as usize])
         }
     }
 
@@ -2790,10 +2820,50 @@ mod imp {
             }
             let mut acted = false;
             if let Some(val) = set_value {
-                if let Ok(pat) =
-                    el.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
-                {
-                    acted = pat.SetValue(&BSTR::from(val)).is_ok();
+                // First-Principles Zero-Focus-Steal Invariant: Windows UIA's built-in `EditProxy::SetValue`
+                // internally calls `SetFocus()` which activates the parent window on `WinSta0\Default`!
+                // When `background_only` is true and the UIA control owns a native Win32 child HWND
+                // (Win32/WinForms/MFC/Delphi/1C Edit controls), deliver UTF-16LE text directly via
+                // `SendMessageTimeoutW(WM_SETTEXT)` so the user's active IDE/terminal focus is NEVER stolen.
+                if background_only {
+                    let mut child_raw = el
+                        .CurrentNativeWindowHandle()
+                        .map(|h| h.0 as isize)
+                        .unwrap_or(0);
+                    if child_raw == 0 || child_raw == target_hwnd {
+                        if let Ok(r) = el.CurrentBoundingRectangle() {
+                            let cx = (r.left + r.right) / 2;
+                            let cy = (r.top + r.bottom) / 2;
+                            let (resolved, _, _) = resolve_bg_child_point(target_hwnd, cx, cy);
+                            if resolved != 0 && resolved != target_hwnd {
+                                child_raw = resolved;
+                            }
+                        }
+                    }
+                    if child_raw != 0 && child_raw != target_hwnd {
+                        let mut wide: Vec<u16> = val.encode_utf16().collect();
+                        wide.push(0);
+                        let mut lres: usize = 0;
+                        let ok = SendMessageTimeoutW(
+                            HWND(child_raw as *mut c_void),
+                            WM_SETTEXT,
+                            WPARAM(0),
+                            LPARAM(wide.as_ptr() as isize),
+                            SMTO_ABORTIFHUNG,
+                            1500,
+                            Some(&mut lres),
+                        );
+                        if ok.0 != 0 && lres != 0 {
+                            acted = true;
+                        }
+                    }
+                }
+                if !acted {
+                    if let Ok(pat) =
+                        el.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                    {
+                        acted = pat.SetValue(&BSTR::from(val)).is_ok();
+                    }
                 }
             } else if let Ok(pat) =
                 el.GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)
@@ -3169,6 +3239,7 @@ mod imp {
     pub fn get_monitor_for_point(_x: i32, _y: i32) -> MonitorGeometry { get_primary_monitor() }
     pub fn get_window_rect_physical(_hwnd: isize) -> Option<MonitorGeometry> { None }
     pub fn get_foreground_window() -> (isize, String) { (0, String::new()) }
+    pub fn get_window_title(_hwnd: isize) -> String { String::new() }
     pub fn window_title_at_point(_x: i32, _y: i32) -> String { String::new() }
     pub fn restore_foreground_window(_hwnd: isize) -> bool { false }
     pub fn list_visible_windows(_limit: usize) -> Vec<VisibleWindow> { Vec::new() }
@@ -3177,6 +3248,7 @@ mod imp {
     pub fn focus_window_by_title(_q: &str) -> Result<String, String> { Err("Windows only".into()) }
     pub fn get_cursor_pos() -> Option<(i32, i32)> { None }
     pub fn is_vk_down(_vk: i32) -> bool { false }
+    pub fn get_clipboard_text() -> Option<String> { None }
     pub fn set_clipboard_text(_text: &str) -> Result<(), String> { Err("Windows only".into()) }
     pub fn type_russian_text(_text: &str) -> Result<usize, String> { Err("Windows only".into()) }
     pub fn send_hotkey_combo(_combo: &str) -> Result<(), String> { Err("Windows only".into()) }
@@ -3394,6 +3466,12 @@ mod tests {
         .expect("Hidden desktop process execution should succeed");
         assert_eq!(rc, 0);
         assert_eq!(out, "SKYDIVE_BG_ISO_OK");
+        if fg_before != 0 {
+            assert!(
+                !is_window_on_hidden_desktop(fg_before),
+                "A WinSta0\\Default window must NEVER be classified as residing on SkydiveBg!"
+            );
+        }
         assert_eq!(get_foreground_window().0, fg_before, "Hidden desktop must NEVER change foreground window!");
     }
 

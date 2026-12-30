@@ -1,18 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod config;
-mod cua_sidecar;
-mod excel_turbo;
-mod oauth;
-mod ocr_local;
-mod privacy;
-mod report_engine;
-mod router;
-mod stt_local;
-mod updater;
-mod voice;
-mod win_native;
-mod workflows;
+use ru_skydive::{
+    config, cua_sidecar, excel_turbo, oauth, ocr_local, privacy, router, stt_local, updater,
+    voice, win_native, workflows,
+};
 
 use config::{
     discover_ollama_models, fetch_modelseed_credits, load_config, model_catalog_json,

@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "externalBin": [
+      "binaries/cua-driver",
+      "binaries/ru-skydive-mcp"
+    ]
+  }
+}

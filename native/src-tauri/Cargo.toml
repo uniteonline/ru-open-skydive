@@ -1,9 +1,22 @@
 [package]
 name = "ru-skydive"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
-description = "ru-skydive — Native Rust + Tauri v2 Liquid Glass Conversational Voice & Computer-Use AI Agent for Windows (MIT)"
+default-run = "ru-skydive"
+description = "ru-skydive — Native Rust + Tauri v2 Liquid Glass Conversational Voice & Computer-Use AI Agent + MCP Server for Windows (MIT)"
 license = "MIT"
+
+[lib]
+name = "ru_skydive"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ru-skydive"
+path = "src/main.rs"
+
+[[bin]]
+name = "ru-skydive-mcp"
+path = "src/bin/ru-skydive-mcp.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
