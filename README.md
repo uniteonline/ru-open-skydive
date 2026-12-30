@@ -5,7 +5,9 @@
 **#1 Verified Open-Source Autonomous Windows AI Agent (`84.5%` WAA) · Native MCP Server for AGY / Claude Code / Codex / Cursor · 100× Cheaper (`~$0.03/task`) · 10× Faster (`0.4s`) · 152-FZ Shield**
 
 [![Windows Agent Arena 154 Tasks](https://img.shields.io/badge/Microsoft_WAA_(154_Tasks)-84.5%25_Mean_%7C_83.8%25_Pass@1-0ea5e9?style=for-the-badge)](benchmarks/waa/results_v301_frozen_singlepass.json)
+[![Hugging Face Dataset](https://img.shields.io/badge/Hugging_Face-154_Task_WAA_Logs-ffd21e?style=for-the-badge&logo=huggingface&logoColor=black)](https://huggingface.co/datasets/rich-gems/ru-skydive-waa-154-singlepass)
 [![Native MCP Server](https://img.shields.io/badge/Native_MCP_Server-AGY_%7C_Claude_Code_%7C_Cursor_%7C_Codex-6366f1?style=for-the-badge)](docs/MCP_INTEGRATION.md)
+[![Glama MCP Server](https://glama.ai/mcp/servers/uniteonline/ru-open-skydive/badges/score.svg)](https://glama.ai/mcp/servers/uniteonline/ru-open-skydive)
 [![100x Cheaper](https://img.shields.io/badge/Cost-~$0.03%2Ftask_(100x_cheaper_than_$200%2Fmo)-8b5cf6?style=for-the-badge)](#honest-comparison-price-speed-localization--accuracy)
 [![Built with Rust + Tauri v2](https://img.shields.io/badge/Native-Rust_%2B_Tauri_v2_(28.5_MB_.exe)-f97316?style=for-the-badge)](#quick-start-30-seconds)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
@@ -114,7 +116,7 @@ Full unedited single-pass Pass@1 evaluation on the official `microsoft/WindowsAg
 | Microsoft Navi (GPT-4o) | WAA Baseline | `19.5%` | Open-source |
 
 > **\*Transparent Evaluation Notes (Zero Score Editing):**
-> - **Frozen Evaluation Binary SHA256:** `C34487CFA5CCB079A6E074B293CF177314A0F5F4DA400D30F018F3D2761BBC9C` · **Raw 154-Task Machine-Readable JSON:** [`benchmarks/waa/results_v301_frozen_singlepass.json`](benchmarks/waa/results_v301_frozen_singlepass.json)
+> - **Frozen Evaluation Binary SHA256:** `C34487CFA5CCB079A6E074B293CF177314A0F5F4DA400D30F018F3D2761BBC9C` · **Raw 154-Task Machine-Readable JSON:** [`benchmarks/waa/results_v301_frozen_singlepass.json`](benchmarks/waa/results_v301_frozen_singlepass.json) · **Hugging Face Mirror (`arXiv:2409.08264`):** [`rich-gems/ru-skydive-waa-154-singlepass`](https://huggingface.co/datasets/rich-gems/ru-skydive-waa-154-singlepass)
 > - **Fair Paradigm Separation:** Hybrid OS agents (`ru-skydive`, `Microsoft Research HCU`, `UFO2`) combine native OS APIs/CLI/UIA/OCR with GUI vision, whereas pure GUI-Only models rely exclusively on pixel clicks. Both categories are transparently separated above.
 > - **Infrastructure Exceptions Disclosed:** The headline `129/154 (83.8% Pass@1 | 84.5% Mean)` strictly counts **4 QEMU host-guest port-5000 / SQLite evaluator harness exceptions** (`15f8de6e`, `0e763496`, `INF-cb130f` `ConnectionResetError(10054)` + `1376d5e7` Edge SQLite `'NoneType'`) as `0.0`. Excluding those 4 non-agent harness drops yields **`129/150` (`86.0%` Pass@1 | `86.7%` Mean)**.
 
@@ -152,6 +154,12 @@ cd src-tauri && cargo build --release --bin ru-skydive-mcp
 # Run Rust unit tests (42/42 passing):
 cargo test --lib
 ```
+
+## Glama MCP Server Listing
+
+[![uniteonline/ru-open-skydive MCP server](https://glama.ai/mcp/servers/uniteonline/ru-open-skydive/badges/score.svg)](https://glama.ai/mcp/servers/uniteonline/ru-open-skydive)
+
+`ru-skydive-mcp.exe` is listed on the [Glama MCP Server Directory](https://glama.ai/mcp/servers/uniteonline/ru-open-skydive) where users can browse the server's 6 tools, inspect its quality score, and test MCP tool schemas with [MCP Inspector](https://glama.ai/mcp/inspector) before installing. See [`docs/MCP_INTEGRATION.md`](docs/MCP_INTEGRATION.md) and [`skills/ru-skydive/SKILL.md`](skills/ru-skydive/SKILL.md) for local `stdio` configuration in Claude Code, Codex, Cursor, and Antigravity.
 
 ## License & Credits
 
