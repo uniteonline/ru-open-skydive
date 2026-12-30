@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "1.2.0.0",
+    [string]$Version = "1.2.2.0",
     [string]$OutDir = "F:\opendance\modelseed-tools\ru-open-skydive\msix\dist"
 )
 

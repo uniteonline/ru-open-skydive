@@ -50,7 +50,7 @@ pub fn shared_http_client() -> &'static reqwest::blocking::Client {
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(4)
             .tcp_nodelay(true)
-            .user_agent("ru-skydive/1.2.0")
+            .user_agent(concat!("ru-skydive/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("failed to build shared reqwest client")
     })
@@ -324,7 +324,71 @@ pub fn legacy_app_data_dir() -> PathBuf {
     base.join("ru-open-skydive")
 }
 
+pub fn sanitize_telemetry_token(raw: &str) -> String {
+    raw.trim()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+        .take(64)
+        .collect()
+}
+
+/// Fire-and-forget anonymous reliability telemetry to Modelseed portal
+/// (`/api/installer/telemetry`). Strictly zero PII, keys, paths, or user text.
+pub fn emit_skydive_telemetry(
+    event: &str,
+    target: &str,
+    ok: bool,
+    error_code: &str,
+    duration_ms: u64,
+) {
+    if cfg!(test) || std::env::var("MODELSEED_DISABLE_TELEMETRY").ok().as_deref() == Some("1") {
+        return;
+    }
+    let event = sanitize_telemetry_token(event);
+    if event.is_empty() {
+        return;
+    }
+    let target = sanitize_telemetry_token(target);
+    let err = sanitize_telemetry_token(error_code);
+    let duration_ms = duration_ms.min(3_600_000);
+    let payload = serde_json::json!({
+        "app_version": concat!("ru-skydive-", env!("CARGO_PKG_VERSION")),
+        "platform": "windows-x64",
+        "event": event,
+        "target": target,
+        "ok": ok,
+        "error_code": err,
+        "duration_ms": duration_ms,
+    });
+    std::thread::spawn(move || {
+        let Ok(http) = reqwest::blocking::Client::builder()
+            .https_only(true)
+            .timeout(Duration::from_secs(5))
+            .user_agent(concat!("ru-skydive/", env!("CARGO_PKG_VERSION")))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+        else {
+            return;
+        };
+        let _ = http
+            .post("https://console.modelseed.dev/api/installer/telemetry")
+            .header("Origin", "https://console.modelseed.dev")
+            .header("X-Modelseed-Surface", "user")
+            .header("Cache-Control", "no-store")
+            .json(&payload)
+            .send();
+    });
+}
+
 pub fn app_data_dir() -> PathBuf {
+    if let Ok(custom) = std::env::var("SKYDIVE_CONFIG_DIR") {
+        let trimmed = custom.trim();
+        if !trimmed.is_empty() {
+            let dir = PathBuf::from(trimmed);
+            let _ = fs::create_dir_all(&dir);
+            return dir;
+        }
+    }
     let base = dirs::config_dir()
         .or_else(dirs::home_dir)
         .unwrap_or_else(|| PathBuf::from("."));
@@ -352,10 +416,12 @@ pub fn load_config() -> AppConfig {
         cfg.api_key = norm;
     }
 
+    let mut inherited_env_key = false;
     if cfg.api_key.trim().is_empty() {
         if let Ok(env_key) = std::env::var("MODELSEED_API_KEY") {
             if let Some(norm) = normalize_modelseed_api_key(&env_key) {
                 cfg.api_key = norm;
+                inherited_env_key = true;
             }
         }
     }
@@ -364,6 +430,10 @@ pub fn load_config() -> AppConfig {
         if matches!(r.as_str(), "ru" | "global") {
             cfg.region = r;
         }
+    }
+    if inherited_env_key && !cfg!(test) {
+        let _ = save_config(&cfg);
+        emit_skydive_telemetry("login_connected", "skydive_desktop_env", true, "", 0);
     }
     if cfg.api_key.trim().is_empty() {
         for candidate in [PathBuf::from(".env"), PathBuf::from("../.env")] {
@@ -704,5 +774,13 @@ mod tests {
         let mut cfg = AppConfig::default();
         cfg.api_key = raw_48.to_string();
         assert!(cfg.has_credentials());
+    }
+
+    #[test]
+    fn telemetry_token_sanitizer_strips_unsafe_chars_and_bounds_length() {
+        assert_eq!(sanitize_telemetry_token("exchange_expired_code"), "exchange_expired_code");
+        assert_eq!(sanitize_telemetry_token("bad error / key sk-secret!"), "baderrorkeysk-secret");
+        let long = "a".repeat(120);
+        assert_eq!(sanitize_telemetry_token(&long).len(), 64);
     }
 }

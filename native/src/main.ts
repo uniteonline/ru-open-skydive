@@ -1559,6 +1559,7 @@ oauthLoginBtn.onclick = async () => {
       state = await invoke<BootstrapState>('get_bootstrap_state');
       populateSettingsForm(state);
       renderCreditsPill();
+      void silentRefreshCredits(true);
     }
   } catch (e) {
     showFeedback(cloudFeedback, String(e), true);

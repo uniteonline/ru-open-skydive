@@ -1,10 +1,10 @@
-use crate::config::normalize_modelseed_api_key;
+use crate::config::{emit_skydive_telemetry, normalize_modelseed_api_key};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Write};
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -19,15 +19,18 @@ pub struct OAuthLoginOutcome {
     pub account_label: String,
     pub email: String,
     pub message_ru: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub error_code: String,
 }
 
-fn fail_outcome(message_ru: impl Into<String>) -> OAuthLoginOutcome {
+fn fail_outcome(error_code: impl Into<String>, message_ru: impl Into<String>) -> OAuthLoginOutcome {
     OAuthLoginOutcome {
         ok: false,
         api_key: String::new(),
         account_label: String::new(),
         email: String::new(),
         message_ru: message_ru.into(),
+        error_code: error_code.into(),
     }
 }
 
@@ -179,6 +182,7 @@ fn write_http_response(stream: &mut TcpStream, status: &str, content_type: &str,
     let _ = stream.write_all(header.as_bytes());
     let _ = stream.write_all(bytes);
     let _ = stream.flush();
+    let _ = stream.shutdown(Shutdown::Write);
 }
 
 fn html_escape(s: &str) -> String {
@@ -233,7 +237,7 @@ pub fn exchange_and_ack(origin: &str, code: &str, verifier: &str) -> OAuthLoginO
         .build()
     {
         Ok(c) => c,
-        Err(e) => return fail_outcome(format!("Ошибка HTTP-клиента: {e}")),
+        Err(e) => return fail_outcome("http_client_init", format!("Ошибка HTTP-клиента: {e}")),
     };
 
     let exchanged_resp = match client
@@ -245,17 +249,25 @@ pub fn exchange_and_ack(origin: &str, code: &str, verifier: &str) -> OAuthLoginO
         .send()
     {
         Ok(r) => r,
-        Err(e) => return fail_outcome(format!("Сетевая ошибка при обмене OAuth: {e}")),
+        Err(e) => {
+            return fail_outcome(
+                "exchange_network",
+                format!("Сетевая ошибка при обмене OAuth: {e}"),
+            );
+        }
     };
 
     let status = exchanged_resp.status();
     let exchanged: serde_json::Value = match exchanged_resp.json() {
         Ok(v) => v,
         Err(e) => {
-            return fail_outcome(format!(
-                "Некорректный ответ обмена OAuth (HTTP {}): {e}",
-                status.as_u16()
-            ));
+            return fail_outcome(
+                format!("exchange_bad_json_{}", status.as_u16()),
+                format!(
+                    "Некорректный ответ обмена OAuth (HTTP {}): {e}",
+                    status.as_u16()
+                ),
+            );
         }
     };
 
@@ -264,24 +276,35 @@ pub fn exchange_and_ack(origin: &str, code: &str, verifier: &str) -> OAuthLoginO
             .get("code")
             .and_then(|v| v.as_str())
             .unwrap_or("unknown");
-        return fail_outcome(format!(
-            "Сервер Modelseed отклонил обмен OAuth ({code_str}, HTTP {}). Повторите вход.",
-            status.as_u16()
-        ));
+        return fail_outcome(
+            format!("exchange_{code_str}"),
+            format!(
+                "Сервер Modelseed отклонил обмен OAuth ({code_str}, HTTP {}). Повторите вход.",
+                status.as_u16()
+            ),
+        );
     }
 
     let Some(data) = exchanged.get("data") else {
-        return fail_outcome("Сервер Modelseed не вернул данные авторизации. Повторите вход.");
+        return fail_outcome(
+            "exchange_missing_data",
+            "Сервер Modelseed не вернул данные авторизации. Повторите вход.",
+        );
     };
 
     let raw_key = data.get("api_key").and_then(|v| v.as_str()).unwrap_or("");
     let Some(api_key) = normalize_modelseed_api_key(raw_key) else {
-        return fail_outcome("Не получен корректный API-ключ Modelseed.");
+        return fail_outcome(
+            "exchange_invalid_key",
+            "Не получен корректный API-ключ Modelseed.",
+        );
     };
 
     // Acknowledge device receipt so portal marks installer_devices.state = 'active'
     // and clears encrypted_key immediately (retry up to 3x on transient errors).
+    let mut ack_ok = true;
     if let Some(device_code) = data.get("device_code").and_then(|v| v.as_str()) {
+        ack_ok = false;
         for attempt in 0..3 {
             let ack_res = client
                 .post(format!("{origin}/api/installer/device/ack"))
@@ -291,7 +314,10 @@ pub fn exchange_and_ack(origin: &str, code: &str, verifier: &str) -> OAuthLoginO
                 .json(&serde_json::json!({ "device_code": device_code }))
                 .send();
             match ack_res {
-                Ok(resp) if resp.status().is_success() => break,
+                Ok(resp) if resp.status().is_success() => {
+                    ack_ok = true;
+                    break;
+                }
                 _ if attempt < 2 => std::thread::sleep(Duration::from_millis(300)),
                 _ => break,
             }
@@ -324,43 +350,77 @@ pub fn exchange_and_ack(origin: &str, code: &str, verifier: &str) -> OAuthLoginO
         } else {
             format!("Аккаунт {label} подключён! Ключ сохранён автоматически.")
         },
+        error_code: if ack_ok {
+            String::new()
+        } else {
+            "ack_unconfirmed".into()
+        },
     }
 }
 
 pub fn run_modelseed_oauth_login(cancel: Arc<AtomicBool>) -> OAuthLoginOutcome {
+    let started = Instant::now();
+    let report = |outcome: OAuthLoginOutcome| -> OAuthLoginOutcome {
+        let elapsed_ms = started.elapsed().as_millis().min(3_600_000) as u64;
+        emit_skydive_telemetry(
+            "login_connected",
+            "skydive_oauth",
+            outcome.ok,
+            &outcome.error_code,
+            elapsed_ms,
+        );
+        outcome
+    };
+
     let state = match random_secret_43() {
         Ok(s) => s,
-        Err(e) => return fail_outcome(e),
+        Err(e) => return report(fail_outcome("csprng_failed", e)),
     };
     let verifier = match random_secret_43() {
         Ok(v) => v,
-        Err(e) => return fail_outcome(e),
+        Err(e) => return report(fail_outcome("csprng_failed", e)),
     };
     let challenge = sha256_hex(&verifier);
 
     let listener = match TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) {
         Ok(l) => l,
-        Err(e) => return fail_outcome(format!("Не удалось открыть локальный порт OAuth: {e}")),
+        Err(e) => {
+            return report(fail_outcome(
+                "port_bind_failed",
+                format!("Не удалось открыть локальный порт OAuth: {e}"),
+            ));
+        }
     };
     if let Err(e) = listener.set_nonblocking(true) {
-        return fail_outcome(format!("Не удалось настроить локальный порт OAuth: {e}"));
+        return report(fail_outcome(
+            "port_nonblocking_failed",
+            format!("Не удалось настроить локальный порт OAuth: {e}"),
+        ));
     }
     let port = match listener.local_addr() {
         Ok(addr) => addr.port(),
-        Err(e) => return fail_outcome(format!("Не удалось определить локальный порт OAuth: {e}")),
+        Err(e) => {
+            return report(fail_outcome(
+                "port_addr_failed",
+                format!("Не удалось определить локальный порт OAuth: {e}"),
+            ));
+        }
     };
 
     let login_url = format!(
         "{CONSOLE_ORIGIN}/api/installer/desktop/login?provider=account&app=skydive&platform=windows-x64&port={port}&state={state}&challenge={challenge}&lng=ru"
     );
     if let Err(e) = open::that(&login_url) {
-        return fail_outcome(format!("Не удалось открыть браузер: {e}"));
+        return report(fail_outcome(
+            "browser_open_failed",
+            format!("Не удалось открыть браузер: {e}"),
+        ));
     }
 
     let deadline = Instant::now() + Duration::from_secs(LOGIN_TIMEOUT_SECS);
     while Instant::now() < deadline {
         if cancel.load(Ordering::Relaxed) {
-            return fail_outcome("Вход через браузер отменён.");
+            return report(fail_outcome("cancelled", "Вход через браузер отменён."));
         }
         match listener.accept() {
             Ok((mut stream, _)) => {
@@ -377,7 +437,7 @@ pub fn run_modelseed_oauth_login(cancel: Arc<AtomicBool>) -> OAuthLoginOutcome {
                         "502 Bad Gateway"
                     };
                     write_http_response(&mut stream, status, "text/html; charset=utf-8", &html);
-                    return outcome;
+                    return report(outcome);
                 }
                 if bytes_read > 0 {
                     write_http_response(
@@ -395,9 +455,10 @@ pub fn run_modelseed_oauth_login(cancel: Arc<AtomicBool>) -> OAuthLoginOutcome {
         }
     }
 
-    fail_outcome(
+    report(fail_outcome(
+        "callback_timeout",
         "Время ожидания входа истекло (5 мин). Повторите попытку или вставьте ключ sk-...",
-    )
+    ))
 }
 
 #[cfg(test)]
