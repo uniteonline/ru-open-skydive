@@ -1,0 +1,48 @@
+{
+  "name": "ru-skydive-mcp",
+  "version": "1.2.0",
+  "description": "Native Windows 10/11 Computer-Use MCP server for Claude Code, Cursor, Codex & Antigravity (#1 Open-Source WAA 84.5% · 5/6 local $0 tools · zero-focus-steal background mode · 152-FZ banking shield)",
+  "license": "MIT",
+  "type": "module",
+  "author": "Modelseed (https://modelseed.dev)",
+  "homepage": "https://modelseed.dev/blog/windows-mcp-server-claude-code-cursor-codex/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/uniteonline/ru-open-skydive.git",
+    "directory": "npm-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/uniteonline/ru-open-skydive/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "ru-skydive-mcp": "bin/ru-skydive-mcp.mjs"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "windows",
+    "windows-mcp",
+    "computer-use",
+    "claude-code",
+    "cursor",
+    "codex",
+    "antigravity",
+    "gui-agent",
+    "desktop-automation",
+    "windows-agent-arena",
+    "ocr",
+    "rust",
+    "ru-skydive",
+    "skydive",
+    "152-fz"
+  ]
+}
