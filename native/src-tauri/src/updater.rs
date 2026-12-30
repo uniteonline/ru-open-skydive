@@ -197,7 +197,7 @@ mod tests {
         let gh = serde_json::json!({
             "tag_name": "v1.2.0",
             "body": "Новая версия",
-            "html_url": "https://github.com/c4d79px3/ru-skydive/releases/tag/v1.2.0",
+            "html_url": "https://github.com/uniteonline/ru-open-skydive/releases/tag/v1.2.0",
             "assets": [{ "name": "ru-skydive-setup.exe", "browser_download_url": "https://example.com/setup.exe" }]
         });
         let (v2, _, u2) = extract_update_fields(&gh).unwrap();
