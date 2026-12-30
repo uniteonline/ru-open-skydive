@@ -719,7 +719,7 @@ function renderCreditsPill() {
     creditsText.textContent = 'Ollama';
   } else if (cfg.provider === 'custom') {
     creditsText.textContent = 'Свой API';
-  } else if (!cfg.api_key || !cfg.api_key.startsWith('sk-')) {
+  } else if (!cfg.api_key || cfg.api_key.trim().length < 20) {
     creditsText.textContent = 'Войти · 200 кр.';
   } else if (typeof state.credits === 'number') {
     if (state.credits >= 10_000_000) {
@@ -737,7 +737,7 @@ function renderCreditsPill() {
 }
 
 async function silentRefreshCredits(force = false) {
-  if (!state || state.config.provider !== 'modelseed' || !state.config.api_key.startsWith('sk-')) return;
+  if (!state || state.config.provider !== 'modelseed' || !state.config.api_key || state.config.api_key.trim().length < 20) return;
   const now = Date.now();
   if (!force && now - lastCreditRefreshAt < 20000) return;
   lastCreditRefreshAt = now;

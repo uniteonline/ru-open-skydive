@@ -1,6 +1,6 @@
 [package]
 name = "ru-skydive"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
 default-run = "ru-skydive"
 description = "ru-skydive — Native Rust + Tauri v2 Liquid Glass Conversational Voice & Computer-Use AI Agent + MCP Server for Windows (MIT)"

@@ -226,7 +226,12 @@ async fn install_local_voice(state: State<'_, Arc<AppState>>) -> Result<LocalStt
 }
 
 #[tauri::command]
-fn save_settings(state: State<'_, Arc<AppState>>, next: AppConfig) -> Result<AppConfig, String> {
+fn save_settings(state: State<'_, Arc<AppState>>, mut next: AppConfig) -> Result<AppConfig, String> {
+    if next.provider == "modelseed" {
+        if let Some(norm) = config::normalize_modelseed_api_key(&next.api_key) {
+            next.api_key = norm;
+        }
+    }
     save_config(&next)?;
     if let Ok(mut guard) = state.config.lock() {
         *guard = next.clone();
@@ -269,14 +274,16 @@ async fn start_oauth_login(state: State<'_, Arc<AppState>>) -> Result<OAuthLogin
     let outcome = tokio::task::spawn_blocking(move || run_modelseed_oauth_login(cancel))
         .await
         .map_err(|e| e.to_string())?;
-    if outcome.ok && outcome.api_key.starts_with("sk-") {
-        if let Ok(mut cfg) = state.config.lock() {
-            cfg.provider = "modelseed".into();
-            cfg.api_key = outcome.api_key.clone();
-            if !outcome.account_label.is_empty() {
-                cfg.account_label = outcome.account_label.clone();
+    if outcome.ok {
+        if let Some(norm_key) = config::normalize_modelseed_api_key(&outcome.api_key) {
+            if let Ok(mut cfg) = state.config.lock() {
+                cfg.provider = "modelseed".into();
+                cfg.api_key = norm_key;
+                if !outcome.account_label.is_empty() {
+                    cfg.account_label = outcome.account_label.clone();
+                }
+                let _ = save_config(&cfg);
             }
-            let _ = save_config(&cfg);
         }
     }
     Ok(outcome)

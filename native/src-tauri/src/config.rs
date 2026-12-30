@@ -142,6 +142,36 @@ impl Default for AppConfig {
     }
 }
 
+/// Normalize a Modelseed API key from OAuth `/desktop/exchange`, Desktop env injection,
+/// `.env`, or manual paste.
+///
+/// Gateway `/api/token/:id/key` returns raw 48-character random keys without `sk-`,
+/// while Gateway `TokenAuth` strips any `sk-` prefix (`strings.TrimPrefix(key, "sk-")`).
+/// Accepting both forms and normalizing to canonical `sk-<raw>` guarantees 100% compatibility
+/// across OAuth, Modelseed Desktop env inheritance, manual paste, and OpenAI/Anthropic SDKs.
+pub fn normalize_modelseed_api_key(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().trim_matches('"').trim_matches('\'').trim();
+    if trimmed.is_empty() || trimmed.len() > 256 {
+        return None;
+    }
+    if !trimmed
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~'))
+    {
+        return None;
+    }
+    if let Some(rest) = trimmed.strip_prefix("sk-") {
+        if rest.len() >= 16 {
+            return Some(trimmed.to_string());
+        }
+        return None;
+    }
+    if trimmed.len() >= 20 {
+        return Some(format!("sk-{trimmed}"));
+    }
+    None
+}
+
 impl AppConfig {
     pub fn api_origin(&self) -> String {
         if self.provider == "ollama" {
@@ -282,7 +312,7 @@ impl AppConfig {
         match self.provider.as_str() {
             "ollama" => true,
             "custom" => !self.custom_api_key.trim().is_empty() && !self.custom_base_url.trim().is_empty(),
-            _ => self.api_key.trim().starts_with("sk-"),
+            _ => normalize_modelseed_api_key(&self.api_key).is_some(),
         }
     }
 }
@@ -318,11 +348,14 @@ pub fn load_config() -> AppConfig {
         AppConfig::default()
     };
 
+    if let Some(norm) = normalize_modelseed_api_key(&cfg.api_key) {
+        cfg.api_key = norm;
+    }
+
     if cfg.api_key.trim().is_empty() {
         if let Ok(env_key) = std::env::var("MODELSEED_API_KEY") {
-            let trimmed = env_key.trim().to_string();
-            if trimmed.starts_with("sk-") {
-                cfg.api_key = trimmed;
+            if let Some(norm) = normalize_modelseed_api_key(&env_key) {
+                cfg.api_key = norm;
             }
         }
     }
@@ -338,9 +371,8 @@ pub fn load_config() -> AppConfig {
                 for line in text.lines() {
                     let s = line.trim();
                     if let Some(rest) = s.strip_prefix("MODELSEED_API_KEY=") {
-                        let val = rest.trim().trim_matches('"').trim_matches('\'');
-                        if val.starts_with("sk-") && val.len() >= 16 {
-                            cfg.api_key = val.to_string();
+                        if let Some(norm) = normalize_modelseed_api_key(rest) {
+                            cfg.api_key = norm;
                             break;
                         }
                     }
@@ -475,10 +507,7 @@ pub fn fetch_modelseed_credits(cfg: &AppConfig) -> Option<i64> {
     if cfg.provider != "modelseed" {
         return None;
     }
-    let key = cfg.api_key.trim();
-    if !key.starts_with("sk-") {
-        return None;
-    }
+    let key = normalize_modelseed_api_key(&cfg.api_key)?;
     let client = shared_http_client();
     for path in ["/v1/dashboard/billing/subscription", "/api/usage/token"] {
         let url = format!("{}{}", cfg.api_origin(), path);
@@ -655,5 +684,25 @@ mod tests {
         assert!(!cfg.background_mode);
         let parsed: AppConfig = serde_json::from_str("{}").unwrap();
         assert!(!parsed.background_mode);
+    }
+
+    #[test]
+    fn normalize_modelseed_key_accepts_raw_48_char_and_sk_prefixed() {
+        let raw_48 = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCdEfGhIjKl";
+        assert_eq!(
+            normalize_modelseed_api_key(raw_48).as_deref(),
+            Some("sk-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AbCdEfGhIjKl")
+        );
+        assert_eq!(
+            normalize_modelseed_api_key("  sk-0123456789abcdef0123  ").as_deref(),
+            Some("sk-0123456789abcdef0123")
+        );
+        assert_eq!(normalize_modelseed_api_key("short"), None);
+        assert_eq!(normalize_modelseed_api_key("sk-short"), None);
+        assert_eq!(normalize_modelseed_api_key("bad key with spaces 1234567890"), None);
+
+        let mut cfg = AppConfig::default();
+        cfg.api_key = raw_48.to_string();
+        assert!(cfg.has_credentials());
     }
 }

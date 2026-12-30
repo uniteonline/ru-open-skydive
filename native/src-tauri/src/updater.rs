@@ -8,7 +8,7 @@ use std::time::Duration;
 pub const MODELSEED_UPDATE_MANIFEST_URL: &str =
     "https://modelseed.dev/downloads/skydive/latest.json";
 pub const GITHUB_LATEST_RELEASE_URL: &str =
-    "https://api.github.com/repos/c4d79px3/ru-skydive/releases/latest";
+    "https://api.github.com/repos/uniteonline/ru-open-skydive/releases/latest";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateCheckResult {
@@ -105,7 +105,7 @@ fn extract_update_fields(val: &serde_json::Value) -> Option<(String, String, Str
         let html_url = val
             .get("html_url")
             .and_then(|v| v.as_str())
-            .unwrap_or("https://github.com/c4d79px3/ru-skydive/releases/latest")
+            .unwrap_or("https://github.com/uniteonline/ru-open-skydive/releases/latest")
             .to_string();
         return Some((tag.trim().to_string(), notes, asset_url.unwrap_or(html_url)));
     }
@@ -160,7 +160,7 @@ pub fn check_for_updates(current_version: &str) -> UpdateCheckResult {
         current_version: current_version.to_string(),
         latest_version: current_version.to_string(),
         release_notes_ru: String::new(),
-        download_url: "https://github.com/c4d79px3/ru-skydive/releases".to_string(),
+        download_url: "https://github.com/uniteonline/ru-open-skydive/releases".to_string(),
         source: "none".to_string(),
         message_ru: format!(
             "Не удалось проверить обновления ({}). Текущая версия: v{current_version}.",
