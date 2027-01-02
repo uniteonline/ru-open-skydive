@@ -12,7 +12,7 @@
 [![Built with Rust + Tauri v2](https://img.shields.io/badge/Native-Rust_%2B_Tauri_v2_(28.5_MB_.exe)-f97316?style=for-the-badge)](#quick-start-30-seconds)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-**English** · [**🇷🇺 Русская версия (`README.ru.md`)**](README.ru.md) · [**🔌 MCP Server & `SKILL.md` Guide**](docs/MCP_INTEGRATION.md) · [**🇷🇺 Скачать .exe без VPN**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-skydive-v1)
+**English** · [**🇷🇺 Русская версия (`README.ru.md`)**](README.ru.md) · [**📱 Mobile Control in Telegram (`Tisha`)**](https://tisha.dev/en/) · [**🔌 MCP Server & `SKILL.md` Guide**](docs/MCP_INTEGRATION.md) · [**🇷🇺 Скачать .exe без VPN**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme&utm_campaign=ru-skydive-v1)
 
 <h3>
   <a href="https://github.com/uniteonline/ru-open-skydive/releases/latest">⬇️ Download v1.2.0 Windows Installer (.exe · HUD + 0-Cost Dictation + 8 Recipes + MCP · 28.7 MB)</a>
@@ -92,6 +92,15 @@ When OpenAI's holiday ChatGPT Plus preview expires (**Jan 2, 2027**), official S
 - **5 of 6 tools require `$0` / no API key** (local COM UIA + 40ms offline Cyrillic/Latin `eslav_PP-OCRv5` + zero-focus-steal `WM_SETTEXT` / `PostMessageW` GUI batch + 152-FZ PrivacyGuard), while `windows_run_task` delegates full multi-step GUI workflows to the WAA #1 (`84.5%`) engine!
 - Generate ready-to-paste configs via `ru-skydive-mcp.exe --print-config <agy|claude|cursor|codex>`.
 - Full guide & portable agent skill: [**`docs/MCP_INTEGRATION.md`**](docs/MCP_INTEGRATION.md) · [**`skills/ru-skydive/SKILL.md`**](skills/ru-skydive/SKILL.md).
+
+## 📱 Control `ru-skydive` & Your Windows PC from Phone (`Tisha by Modelseed`)
+
+Need to delegate tasks, monitor Claude Code / Cursor builds, or inspect live Windows GUI windows while away from your desk? Pair `ru-skydive` with [**Tisha by Modelseed (`tisha.dev`)**](https://tisha.dev/en/) — our Zero-Trust Telegram Mini App ([`@tisha_pc_bot`](https://t.me/tisha_pc_bot)):
+
+- **Pure P2P WebRTC Live Screen (0 KB cloud video, TURN disabled):** View your real Windows desktop on iOS or Android inside Telegram with zero mobile app install and no VPS setup ([Tisha vs RustDesk](https://tisha.dev/en/vs-rustdesk) · [AnyDesk Alternative](https://tisha.dev/en/anydesk-alternative)).
+- **Point & Tell + 1.5× One-Hand Trackpad + On-PC Whisper:** Circle a UI bug or spreadsheet cell directly on the live stream so `ru-skydive` executes it with zero guesswork ([AI PC Control from Phone](https://tisha.dev/en/ai-pc-control)).
+- **Visual Alternative to Text-Only Claude Code Remote Control (`/rc`):** Monitor both CLI tests and live localhost/desktop GUIs alongside `ru-skydive-mcp.exe` ([Claude Code Mobile Guide](https://tisha.dev/en/claude-code-remote-control-alternative)).
+- **Zero-Trust Security:** Local 256-bit key `K` (Windows Credential Manager) + `Ed25519` per-device signatures + `AES-256-GCM` blind relay ([Security Architecture](https://tisha.dev/en/security)).
 
 <p align="center">
   <img src="docs/benchmark-screenshots/12_ru_skydive_hud_interface.png" alt="ru-skydive v1.0 Minimalist Native Rust Floating HUD with Background Mode Toggle" width="76%">

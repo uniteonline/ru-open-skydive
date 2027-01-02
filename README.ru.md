@@ -9,7 +9,7 @@
 [![В 100 раз дешевле](https://img.shields.io/badge/Цена-от_0,02_₽%2Fкоманда_(в_100×_дешевле_$200%2Fмес)-8b5cf6?style=for-the-badge)](#честное-сравнение-цена-скорость-русская-локализация-и-точность)
 [![Rust + Tauri v2](https://img.shields.io/badge/Нативный-Rust_%2B_Tauri_v2_(28,5_МБ_.exe)-f97316?style=for-the-badge)](#установка-за-30-секунд-windows-10--11)
 
-[**English (`README.md`)**](README.md) · **Русский (`README.ru.md`)** · [**🔌 Подключение MCP + `SKILL.md`**](docs/MCP_INTEGRATION.md) · [**Гайд на Modelseed**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1)
+[**English (`README.md`)**](README.md) · **Русский (`README.ru.md`)** · [**📱 Пульт в Telegram (`Tisha`)**](https://tisha.dev/) · [**🔌 Подключение MCP + `SKILL.md`**](docs/MCP_INTEGRATION.md) · [**Гайд на Modelseed**](https://modelseed.dev/blog/openai-skydive-analog-na-russkom-golosovoe-upravlenie-pk/?utm_source=github&utm_medium=readme_ru&utm_campaign=ru-skydive-v1)
 
 <h3>
   <a href="https://modelseed.dev/downloads/tools/ru-skydive_1.2.0_x64-setup.exe">⬇️ Скачать ru-skydive v1.2.0 (.exe · HUD + 0 ₽ диктовка + 8 рецептов + MCP · 28,66 МБ · без VPN)</a>
@@ -91,6 +91,15 @@
 ```
 
 Полная инструкция и готовый `SKILL.md`: [**`docs/MCP_INTEGRATION.md`**](docs/MCP_INTEGRATION.md) · [**`skills/ru-skydive/SKILL.md`**](skills/ru-skydive/SKILL.md).
+
+## 📱 Управление `ru-skydive` и Windows ПК с телефона в Telegram (`Tisha by Modelseed`)
+
+Нужно поручать задачи голосом, следить за сборками Claude Code / Cursor или срочно забрать файл с компьютера в дороге без VPN? Подключите [**Tisha by Modelseed (`tisha.dev`)**](https://tisha.dev/) — приватный Telegram Mini App ([`@tisha_pc_bot`](https://t.me/tisha_pc_bot)) на чистом P2P:
+
+- **Прямой P2P WebRTC экран без VPN (0 байт видео на сервере, STUN в Москве):** работает на iPhone и Android прямо в Telegram без установки мобильного приложения и без аренды VPS ([Аналог AnyDesk и RustDesk в РФ](https://tisha.dev/anydesk-alternative) · [RustDesk не работает в России](https://tisha.dev/rustdesk-ne-rabotaet-v-rossii)).
+- **Point & Tell + однорукий трекпад 1.5× + локальный Whisper:** обведите кнопку или ячейку 1С/Excel пальцем на живом экране — `ru-skydive` выполнит задачу сам ([ИИ-управление ПК с телефона](https://tisha.dev/ai-pc-control)).
+- **Контроль Claude Code, Cursor и Codex с телефона без VPN:** виден одновременно и терминал, и живой GUI Windows-приложения + связка с `ru-skydive-mcp.exe` ([Гайд для разработчиков](https://tisha.dev/claude-code-mobile)).
+- **Zero-Trust и 152-ФЗ:** локальный ключ `K` в Windows Credential Manager, подписи `Ed25519`, `AES-256-GCM` и 26 локальных правил PrivacyGuard ([Архитектура безопасности](https://tisha.dev/security)).
 
 <p align="center">
   <img src="docs/benchmark-screenshots/12_ru_skydive_hud_interface.png" alt="Интерфейс ru-skydive v1.0 на Windows 11 с переключателем фонового режима" width="76%">
