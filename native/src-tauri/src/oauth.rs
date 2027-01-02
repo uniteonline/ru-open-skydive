@@ -5,12 +5,131 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub const CONSOLE_ORIGIN: &str = "https://console.modelseed.dev";
 const LOGIN_TIMEOUT_SECS: u64 = 300;
+const CALLBACK_HEADER_BUF_BYTES: usize = 32_768;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OAuthLoginOptions {
+    pub provider: String,
+    pub intent: String,
+    pub language: String,
+}
+
+impl Default for OAuthLoginOptions {
+    fn default() -> Self {
+        Self {
+            provider: "account".to_string(),
+            intent: "login".to_string(),
+            language: "ru".to_string(),
+        }
+    }
+}
+
+pub fn normalize_provider(raw: Option<&str>) -> &'static str {
+    match raw.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("yandex") => "yandex",
+        Some("google") => "google",
+        Some("telegram") => "telegram",
+        Some("github") => "github",
+        _ => "account",
+    }
+}
+
+pub fn normalize_intent(raw: Option<&str>) -> &'static str {
+    match raw.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("register") => "register",
+        _ => "login",
+    }
+}
+
+pub fn normalize_language(raw: Option<&str>) -> &'static str {
+    match raw.map(str::trim).map(str::to_ascii_lowercase).as_deref() {
+        Some("en") => "en",
+        _ => "ru",
+    }
+}
+
+pub fn build_login_url(
+    origin: &str,
+    opts: &OAuthLoginOptions,
+    port: u16,
+    state: &str,
+    challenge: &str,
+) -> String {
+    let origin = origin.trim_end_matches('/');
+    let provider = normalize_provider(Some(&opts.provider));
+    let intent = normalize_intent(Some(&opts.intent));
+    let lng = normalize_language(Some(&opts.language));
+    format!(
+        "{origin}/api/installer/desktop/login?provider={provider}&intent={intent}&app=skydive&platform=windows-x64&port={port}&state={state}&challenge={challenge}&lng={lng}"
+    )
+}
+
+#[derive(Debug)]
+struct ActiveOAuthAttempt {
+    id: u64,
+    cancel: Arc<AtomicBool>,
+}
+
+/// Coordinates concurrent / re-entrant OAuth login attempts so starting a new login
+/// ALWAYS cancels any previous in-flight loopback listener immediately (preventing
+/// orphaned 300s `callback_timeout` threads and stale state overwrites).
+#[derive(Debug, Default)]
+pub struct OAuthSessionController {
+    next_id: AtomicU64,
+    active: Mutex<Option<ActiveOAuthAttempt>>,
+}
+
+impl OAuthSessionController {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn begin_attempt(&self) -> (u64, Arc<AtomicBool>) {
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst) + 1;
+        let cancel = Arc::new(AtomicBool::new(false));
+        if let Ok(mut guard) = self.active.lock() {
+            if let Some(prev) = guard.replace(ActiveOAuthAttempt {
+                id,
+                cancel: cancel.clone(),
+            }) {
+                prev.cancel.store(true, Ordering::SeqCst);
+            }
+        }
+        (id, cancel)
+    }
+
+    pub fn cancel_active(&self) -> bool {
+        if let Ok(mut guard) = self.active.lock() {
+            if let Some(prev) = guard.take() {
+                prev.cancel.store(true, Ordering::SeqCst);
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn is_current(&self, attempt_id: u64) -> bool {
+        self.active
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|a| a.id == attempt_id))
+            .unwrap_or(false)
+    }
+
+    pub fn finish_attempt(&self, attempt_id: u64) {
+        if let Ok(mut guard) = self.active.lock() {
+            if guard.as_ref().map(|a| a.id) == Some(attempt_id) {
+                *guard = None;
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OAuthLoginOutcome {
@@ -131,24 +250,31 @@ fn grant_from_headers(headers: &str, port: u16, expected_state: &str) -> Option<
 /// Critical on Windows (Winsock2): sockets accepted from a non-blocking `TcpListener`
 /// inherit non-blocking mode, which makes `set_read_timeout` a no-op and causes an
 /// immediate `WSAEWOULDBLOCK` before the browser sends its GET request. We explicitly
-/// switch the accepted stream back to blocking mode and loop until `\r\n\r\n`.
+/// switch the accepted stream back to blocking mode, poll with short 200ms slices so
+/// cancellation interrupts idle speculative browser preconnect sockets fast, and allow
+/// up to 32 KiB of headers (handling large shared `127.0.0.1` localhost cookies).
 fn read_callback_grant(
     stream: &mut TcpStream,
     port: u16,
     expected_state: &str,
+    cancel: &AtomicBool,
 ) -> (usize, Option<String>) {
     if stream.set_nonblocking(false).is_err() {
         return (0, None);
     }
     let deadline = Instant::now() + Duration::from_secs(2);
-    let mut buf = [0u8; 8192];
+    let mut buf = vec![0u8; CALLBACK_HEADER_BUF_BYTES];
     let mut used = 0usize;
     while used < buf.len() {
+        if cancel.load(Ordering::SeqCst) {
+            return (used, None);
+        }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             break;
         }
-        if stream.set_read_timeout(Some(remaining)).is_err() {
+        let slice = remaining.min(Duration::from_millis(200));
+        if stream.set_read_timeout(Some(slice)).is_err() {
             break;
         }
         match stream.read(&mut buf[used..]) {
@@ -163,10 +289,27 @@ fn read_callback_grant(
                 }
             }
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(10));
+            Err(e)
+                if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut =>
+            {
+                if cancel.load(Ordering::SeqCst) {
+                    return (used, None);
+                }
+                continue;
             }
             Err(_) => break,
+        }
+    }
+    // Fallback: if oversized localhost cookies filled the 32 KiB buffer before `\r\n\r\n`,
+    // check complete header lines received so far (request line + `Host:` appear first).
+    if used > 0 {
+        if let Some(last_crlf) = buf[..used].windows(2).rposition(|w| w == b"\r\n") {
+            let grant = std::str::from_utf8(&buf[..last_crlf])
+                .ok()
+                .and_then(|hdrs| grant_from_headers(hdrs, port, expected_state));
+            if grant.is_some() {
+                return (used, grant);
+            }
         }
     }
     (used, None)
@@ -359,6 +502,32 @@ pub fn exchange_and_ack(origin: &str, code: &str, verifier: &str) -> OAuthLoginO
 }
 
 pub fn run_modelseed_oauth_login(cancel: Arc<AtomicBool>) -> OAuthLoginOutcome {
+    run_modelseed_oauth_login_opts(OAuthLoginOptions::default(), cancel)
+}
+
+pub fn run_modelseed_oauth_login_opts(
+    opts: OAuthLoginOptions,
+    cancel: Arc<AtomicBool>,
+) -> OAuthLoginOutcome {
+    run_modelseed_oauth_login_with(
+        CONSOLE_ORIGIN,
+        opts,
+        Duration::from_secs(LOGIN_TIMEOUT_SECS),
+        cancel,
+        |url| open::that(url).map_err(|e| e.to_string()),
+    )
+}
+
+pub fn run_modelseed_oauth_login_with<F>(
+    origin: &str,
+    opts: OAuthLoginOptions,
+    timeout: Duration,
+    cancel: Arc<AtomicBool>,
+    open_browser: F,
+) -> OAuthLoginOutcome
+where
+    F: FnOnce(&str) -> Result<(), String>,
+{
     let started = Instant::now();
     let report = |outcome: OAuthLoginOutcome| -> OAuthLoginOutcome {
         let elapsed_ms = started.elapsed().as_millis().min(3_600_000) as u64;
@@ -371,6 +540,10 @@ pub fn run_modelseed_oauth_login(cancel: Arc<AtomicBool>) -> OAuthLoginOutcome {
         );
         outcome
     };
+
+    if cancel.load(Ordering::SeqCst) {
+        return report(fail_outcome("cancelled", "Вход через браузер отменён."));
+    }
 
     let state = match random_secret_43() {
         Ok(s) => s,
@@ -407,29 +580,30 @@ pub fn run_modelseed_oauth_login(cancel: Arc<AtomicBool>) -> OAuthLoginOutcome {
         }
     };
 
-    let login_url = format!(
-        "{CONSOLE_ORIGIN}/api/installer/desktop/login?provider=account&app=skydive&platform=windows-x64&port={port}&state={state}&challenge={challenge}&lng=ru"
-    );
-    if let Err(e) = open::that(&login_url) {
+    let login_url = build_login_url(origin, &opts, port, &state, &challenge);
+    if let Err(e) = open_browser(&login_url) {
         return report(fail_outcome(
             "browser_open_failed",
             format!("Не удалось открыть браузер: {e}"),
         ));
     }
 
-    let deadline = Instant::now() + Duration::from_secs(LOGIN_TIMEOUT_SECS);
+    let deadline = Instant::now() + timeout;
     while Instant::now() < deadline {
-        if cancel.load(Ordering::Relaxed) {
+        if cancel.load(Ordering::SeqCst) {
             return report(fail_outcome("cancelled", "Вход через браузер отменён."));
         }
         match listener.accept() {
             Ok((mut stream, _)) => {
-                let (bytes_read, grant) = read_callback_grant(&mut stream, port, &state);
+                let (bytes_read, grant) = read_callback_grant(&mut stream, port, &state, &cancel);
+                if cancel.load(Ordering::SeqCst) {
+                    return report(fail_outcome("cancelled", "Вход через браузер отменён."));
+                }
                 if let Some(code) = grant {
                     // Complete `/desktop/exchange` + `/device/ack` BEFORE responding to
                     // the browser so the user only sees "Modelseed подключён" when the
                     // key was genuinely retrieved and acknowledged.
-                    let outcome = exchange_and_ack(CONSOLE_ORIGIN, &code, &verifier);
+                    let outcome = exchange_and_ack(origin, &code, &verifier);
                     let html = render_callback_html(&outcome);
                     let status = if outcome.ok {
                         "200 OK"
@@ -449,9 +623,9 @@ pub fn run_modelseed_oauth_login(cancel: Arc<AtomicBool>) -> OAuthLoginOutcome {
                 }
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(50));
+                std::thread::sleep(Duration::from_millis(35));
             }
-            Err(_) => std::thread::sleep(Duration::from_millis(120)),
+            Err(_) => std::thread::sleep(Duration::from_millis(100)),
         }
     }
 
@@ -506,10 +680,11 @@ mod tests {
 
         let deadline = Instant::now() + Duration::from_secs(3);
         let mut got_code = None;
+        let cancel = AtomicBool::new(false);
         while Instant::now() < deadline {
             match listener.accept() {
                 Ok((mut stream, _)) => {
-                    let (_, grant) = read_callback_grant(&mut stream, port, &state);
+                    let (_, grant) = read_callback_grant(&mut stream, port, &state, &cancel);
                     got_code = grant;
                     write_http_response(&mut stream, "200 OK", "text/plain; charset=utf-8", "OK");
                     break;

@@ -90,6 +90,7 @@ check('2. Static anti-regression scan (no raw sk- rejection, no c4d79px3, set_no
 
   // Historical P1 #2: Windows Winsock2 nonblocking accept MUST reset accepted TcpStream to blocking
   assert(oauthRs.includes('set_nonblocking(false)'), 'oauth.rs missing stream.set_nonblocking(false)!');
+  assert(oauthRs.includes('OAuthSessionController'), 'oauth.rs missing OAuthSessionController re-entry cancellation guard!');
   assert(oauthRs.includes('emit_skydive_telemetry'), 'oauth.rs missing OAuth telemetry!');
   assert(mainTs.includes('silentRefreshCredits(true)'), 'main.ts missing post-OAuth silentRefreshCredits(true)!');
 
@@ -134,7 +135,15 @@ check('4. Full Rust unit tests + user_journeys_regression suite', () => {
   );
   const intPass = intOut.match(/(\d+) passed; 0 failed/)?.[1];
   assert(Number(intPass) >= 9, `Expected >=9 integration journey tests passing, got: ${intPass}`);
-  return `${libPass} unit + ${intPass} journey integration PASS`;
+
+  const oauthOut = execFileSync(
+    'cargo',
+    ['test', '--manifest-path', path.join(TAURI_DIR, 'Cargo.toml'), '--test', 'oauth_login_unit'],
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
+  );
+  const oauthPass = oauthOut.match(/(\d+) passed; 0 failed/)?.[1];
+  assert(Number(oauthPass) >= 7, `Expected >=7 dedicated OAuth login unit tests passing, got: ${oauthPass}`);
+  return `${libPass} unit + ${intPass} journey + ${oauthPass} OAuth unit PASS`;
 });
 
 // ---------------------------------------------------------------------------

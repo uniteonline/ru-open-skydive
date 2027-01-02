@@ -344,6 +344,8 @@ const closeWorkflowsBtn = $<HTMLButtonElement>('close-workflows-btn');
 
 const settingsDrawer = $<HTMLElement>('settings-drawer');
 const closeSettingsBtn = $<HTMLButtonElement>('close-settings-btn');
+const oauthYandexBtn = $<HTMLButtonElement>('oauth-yandex-btn');
+const oauthGoogleBtn = $<HTMLButtonElement>('oauth-google-btn');
 const oauthLoginBtn = $<HTMLButtonElement>('oauth-login-btn');
 const oauthCancelBtn = $<HTMLButtonElement>('oauth-cancel-btn');
 const oauthSub = $<HTMLDivElement>('oauth-sub');
@@ -952,13 +954,21 @@ function renderResultCta(tier: string) {
     resultCtaBar.append(againBtn, runAsAiBtn);
     resultCtaBar.classList.remove('hidden');
   } else if (tier === 'setup_required') {
-    const loginBtn = document.createElement('button');
-    loginBtn.className = 'btn-lime sm';
-    loginBtn.textContent = 'Войти в Modelseed (200 кр.)';
-    loginBtn.onclick = () => {
+    const yandexBtn = document.createElement('button');
+    yandexBtn.className = 'btn-lime sm';
+    yandexBtn.textContent = 'Яндекс ID (200 кр.)';
+    yandexBtn.onclick = () => {
       setDrawer('settings');
       switchSettingsTab('cloud');
-      oauthLoginBtn.click();
+      void startOAuthFlow('yandex');
+    };
+    const googleBtn = document.createElement('button');
+    googleBtn.className = 'btn-ghost sm';
+    googleBtn.textContent = 'Google';
+    googleBtn.onclick = () => {
+      setDrawer('settings');
+      switchSettingsTab('cloud');
+      void startOAuthFlow('google');
     };
     const dictBtn = document.createElement('button');
     dictBtn.className = 'btn-ghost sm';
@@ -974,7 +984,7 @@ function renderResultCta(tier: string) {
       setDrawer('settings');
       switchSettingsTab('ollama');
     };
-    resultCtaBar.append(loginBtn, dictBtn, otherBtn);
+    resultCtaBar.append(yandexBtn, googleBtn, dictBtn, otherBtn);
     resultCtaBar.classList.remove('hidden');
   } else if (tier === 'quota_exceeded') {
     const payBtn = document.createElement('button');
@@ -1131,7 +1141,12 @@ function populateSettingsForm(bs: BootstrapState) {
   }
 
   if (cfg.account_label) {
-    oauthSub.textContent = `Подключён аккаунт: ${cfg.account_label}${bs.credits != null ? ` · Баланс ${bs.credits} кр.` : ''}`;
+    const balanceLabel = bs.credits == null
+      ? ''
+      : bs.credits >= 10_000_000
+        ? ' · Безлимит'
+        : ` · Баланс ${bs.credits} кр.`;
+    oauthSub.textContent = `Подключён аккаунт: ${cfg.account_label}${balanceLabel}`;
   }
 }
 
@@ -1546,30 +1561,63 @@ toggleKeyVis.onclick = () => {
   toggleKeyVis.textContent = show ? 'Скрыть' : 'Показать';
 };
 
-oauthLoginBtn.onclick = async () => {
-  oauthLoginBtn.disabled = true;
-  oauthLoginBtn.textContent = 'Жду браузер…';
-  oauthCancelBtn.classList.remove('hidden');
-  showFeedback(cloudFeedback, 'Открыл страницу входа Modelseed в браузере…');
+let oauthAttemptSeq = 0;
+
+function setOAuthWaitingUI(activeProvider: 'yandex' | 'google' | 'account' | null) {
+  const waiting = activeProvider !== null;
+  oauthYandexBtn.disabled = waiting && activeProvider === 'yandex';
+  oauthGoogleBtn.disabled = waiting && activeProvider === 'google';
+  oauthLoginBtn.disabled = waiting && activeProvider === 'account';
+  oauthYandexBtn.textContent = activeProvider === 'yandex' ? 'Жду Яндекс…' : 'Яндекс ID';
+  oauthGoogleBtn.textContent = activeProvider === 'google' ? 'Жду Google…' : 'Google';
+  oauthLoginBtn.textContent = activeProvider === 'account' ? 'Жду браузер…' : 'Почта / Рег.';
+  oauthCancelBtn.classList.toggle('hidden', !waiting);
+}
+
+async function startOAuthFlow(
+  provider: 'yandex' | 'google' | 'account',
+  intent: 'login' | 'register' = 'login',
+) {
+  const seq = ++oauthAttemptSeq;
+  setOAuthWaitingUI(provider);
+  const openMsg =
+    provider === 'yandex'
+      ? 'Открыл вход через Яндекс ID в браузере… завершите подтверждение (VPN не нужен).'
+      : provider === 'google'
+        ? 'Открыл вход через Google в браузере… выберите аккаунт.'
+        : 'Открыл страницу входа / регистрации Modelseed в браузере…';
+  showFeedback(cloudFeedback, openMsg);
   try {
-    const out = await invoke<OAuthLoginOutcome>('start_oauth_login');
+    const out = await invoke<OAuthLoginOutcome>('start_oauth_login', { provider, intent, language: 'ru' });
+    if (seq !== oauthAttemptSeq) return;
     showFeedback(cloudFeedback, out.message_ru, !out.ok);
     if (out.ok && out.api_key) {
       cfgApiKey.value = out.api_key;
       state = await invoke<BootstrapState>('get_bootstrap_state');
+      if (seq !== oauthAttemptSeq) return;
       populateSettingsForm(state);
       renderCreditsPill();
       void silentRefreshCredits(true);
     }
   } catch (e) {
+    if (seq !== oauthAttemptSeq) return;
     showFeedback(cloudFeedback, String(e), true);
   } finally {
-    oauthLoginBtn.disabled = false;
-    oauthLoginBtn.textContent = 'Войти в 1 клик';
-    oauthCancelBtn.classList.add('hidden');
+    if (seq === oauthAttemptSeq) {
+      setOAuthWaitingUI(null);
+    }
   }
+}
+
+oauthYandexBtn.onclick = () => void startOAuthFlow('yandex');
+oauthGoogleBtn.onclick = () => void startOAuthFlow('google');
+oauthLoginBtn.onclick = () => void startOAuthFlow('account');
+oauthCancelBtn.onclick = () => {
+  oauthAttemptSeq += 1;
+  setOAuthWaitingUI(null);
+  showFeedback(cloudFeedback, 'Вход через браузер отменён.', true);
+  void invoke('cancel_oauth_login');
 };
-oauthCancelBtn.onclick = () => void invoke('cancel_oauth_login');
 
 function collectCandidateConfig(providerOverride?: 'modelseed' | 'custom' | 'ollama'): AppConfig {
   const base: AppConfig = state?.config

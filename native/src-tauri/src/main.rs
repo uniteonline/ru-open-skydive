@@ -10,7 +10,10 @@ use config::{
     prewarm_gateway_tls, save_config, verify_api_key, AppConfig, OllamaDiscovery, VerifyResult,
 };
 use cua_sidecar::{CuaSidecarManager, CuaStatus};
-use oauth::{run_modelseed_oauth_login, OAuthLoginOutcome};
+use oauth::{
+    normalize_intent, normalize_language, normalize_provider, run_modelseed_oauth_login_opts,
+    OAuthLoginOptions, OAuthLoginOutcome, OAuthSessionController,
+};
 use ocr_local::{ocr_status, prewarm_ocr, OcrStatus};
 use privacy::PrivacyGuard;
 use router::{
@@ -52,7 +55,7 @@ struct AppState {
     recording: Arc<AtomicBool>,
     voice_stop: Arc<AtomicBool>,
     abort: Arc<AtomicBool>,
-    oauth_cancel: Arc<AtomicBool>,
+    oauth_sessions: Arc<OAuthSessionController>,
     awaiting_user_reply: Arc<AtomicBool>,
     conversation: Mutex<Vec<ChatTurn>>,
     last_turn_at: Mutex<Option<Instant>>,
@@ -268,13 +271,25 @@ async fn check_updates() -> Result<UpdateCheckResult, String> {
 }
 
 #[tauri::command]
-async fn start_oauth_login(state: State<'_, Arc<AppState>>) -> Result<OAuthLoginOutcome, String> {
-    state.oauth_cancel.store(false, Ordering::Relaxed);
-    let cancel = state.oauth_cancel.clone();
-    let outcome = tokio::task::spawn_blocking(move || run_modelseed_oauth_login(cancel))
-        .await
-        .map_err(|e| e.to_string())?;
-    if outcome.ok {
+async fn start_oauth_login(
+    state: State<'_, Arc<AppState>>,
+    provider: Option<String>,
+    intent: Option<String>,
+    language: Option<String>,
+) -> Result<OAuthLoginOutcome, String> {
+    let opts = OAuthLoginOptions {
+        provider: normalize_provider(provider.as_deref()).to_string(),
+        intent: normalize_intent(intent.as_deref()).to_string(),
+        language: normalize_language(language.as_deref()).to_string(),
+    };
+    let (attempt_id, cancel) = state.oauth_sessions.begin_attempt();
+    let outcome =
+        tokio::task::spawn_blocking(move || run_modelseed_oauth_login_opts(opts, cancel))
+            .await
+            .map_err(|e| e.to_string())?;
+    let still_current = state.oauth_sessions.is_current(attempt_id);
+    state.oauth_sessions.finish_attempt(attempt_id);
+    if outcome.ok && still_current {
         if let Some(norm_key) = config::normalize_modelseed_api_key(&outcome.api_key) {
             if let Ok(mut cfg) = state.config.lock() {
                 cfg.provider = "modelseed".into();
@@ -291,7 +306,7 @@ async fn start_oauth_login(state: State<'_, Arc<AppState>>) -> Result<OAuthLogin
 
 #[tauri::command]
 fn cancel_oauth_login(state: State<'_, Arc<AppState>>) {
-    state.oauth_cancel.store(true, Ordering::Relaxed);
+    state.oauth_sessions.cancel_active();
 }
 
 #[tauri::command]
@@ -2219,7 +2234,7 @@ fn main() {
         recording: Arc::new(AtomicBool::new(false)),
         voice_stop: Arc::new(AtomicBool::new(false)),
         abort: Arc::new(AtomicBool::new(false)),
-        oauth_cancel: Arc::new(AtomicBool::new(false)),
+        oauth_sessions: Arc::new(OAuthSessionController::new()),
         awaiting_user_reply: Arc::new(AtomicBool::new(false)),
         conversation: Mutex::new(Vec::new()),
         last_turn_at: Mutex::new(None),
